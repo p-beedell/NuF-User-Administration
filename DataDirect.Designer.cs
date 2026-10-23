@@ -26,7 +26,8 @@
 			System.ComponentModel.ComponentResourceManager resources = new System.ComponentModel.ComponentResourceManager(typeof(DataDirect));
 			comboTables = new ComboBox();
 			dataGridView = new DataGridView();
-			button1 = new Button();
+			bCommit = new Button();
+			bExport = new Button();
 			((System.ComponentModel.ISupportInitialize)dataGridView).BeginInit();
 			SuspendLayout();
 			// 
@@ -47,25 +48,36 @@
 			dataGridView.Dock = DockStyle.Top;
 			dataGridView.Location = new Point(0, 23);
 			dataGridView.Name = "dataGridView";
-			dataGridView.Size = new Size(800, 397);
+			dataGridView.Size = new Size(800, 387);
 			dataGridView.TabIndex = 4;
 			// 
-			// button1
+			// bCommit
 			// 
-			button1.Location = new Point(517, 424);
-			button1.Name = "button1";
-			button1.Size = new Size(169, 27);
-			button1.TabIndex = 5;
-			button1.Text = "Keep changes";
-			button1.UseVisualStyleBackColor = true;
-			button1.Click += button1_Click;
+			bCommit.Location = new Point(684, 416);
+			bCommit.Name = "bCommit";
+			bCommit.Size = new Size(104, 27);
+			bCommit.TabIndex = 5;
+			bCommit.Text = "Keep changes";
+			bCommit.UseVisualStyleBackColor = true;
+			bCommit.Click += bCommit_Click;
+			// 
+			// bExport
+			// 
+			bExport.Location = new Point(12, 416);
+			bExport.Name = "bExport";
+			bExport.Size = new Size(104, 27);
+			bExport.TabIndex = 6;
+			bExport.Text = "Export to Excel";
+			bExport.UseVisualStyleBackColor = true;
+			bExport.Click += bExport_Click;
 			// 
 			// DataDirect
 			// 
 			AutoScaleDimensions = new SizeF(7F, 15F);
 			AutoScaleMode = AutoScaleMode.Font;
 			ClientSize = new Size(800, 450);
-			Controls.Add(button1);
+			Controls.Add(bExport);
+			Controls.Add(bCommit);
 			Controls.Add(dataGridView);
 			Controls.Add(comboTables);
 			Icon = (Icon)resources.GetObject("$this.Icon");
@@ -81,6 +93,7 @@
 
 		private ComboBox comboTables;
 		private DataGridView dataGridView;
-		private Button button1;
+		private Button bCommit;
+		private Button bExport;
 	}
 }

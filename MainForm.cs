@@ -1,6 +1,8 @@
-using System.Data;
-using System.Text;
 using Microsoft.Data.SqlClient;
+using Spire.Doc;
+using System.Data;
+using System.Diagnostics;
+using System.Net;
 using System.Net.Mail;
 
 namespace NuF_User_Administration {
@@ -8,23 +10,185 @@ namespace NuF_User_Administration {
 
 		// Default connection string using LocalDB
 		private readonly string _connectionString = "Data Source=PUDDLESPOWER\\SQLEXPRESS;User ID=Admin;Password=Admin;Connect Timeout=30;Encrypt=False;Trust Server Certificate=True;Application Intent=ReadWrite;Command Timeout=30";
-
 		// Variable to hold the current user's first and last name for tracking purposes
 		private string _firstName = string.Empty; // Initialize firstName to an empty string
 		private string _lastName = string.Empty; // Initialize lastName to an empty string	
-
-
-		// ToolTip for device picture boxes
+												 // ToolTip for device picture boxes
 		private readonly ToolTip _deviceToolTip = new ToolTip();
-
+		// HTTP listener for LAN communication
+		private readonly LanHttpListener _listener;
 		#region Setting thing up for the form and controls
 		// Constructor for the form, initializes components and sets up the Load event handler
 		public mainForm() {
 			InitializeComponent();
 
 			this.Load += Form1_Load; // Load table list after initialization
+			_listener = new LanHttpListener(HandleApiRequestAsync);
+			Shown += MainForm_Shown;
 		}
 
+		#region LAN HTTP Listener Logic
+		// Start the HTTP listener when the form is shown, ensuring that the form handle exists before starting the listener
+		private void MainForm_Shown(object? sender, EventArgs e) {
+			try {
+				_listener.Start(); // start the HTTP listener after the form handle exists
+			}
+			catch (HttpListenerException ex) {
+				MessageBox.Show($"HTTP listener could not start: {ex.Message}", "Network listener error", MessageBoxButtons.OK, MessageBoxIcon.Error);
+			}
+		}
+
+		// Handle API requests from the LAN HTTP listener, dispatching them to the appropriate handler based on the action specified in the request
+		private Task<ApiResponse> HandleApiRequestAsync(ApiRequest request) {
+			if (IsDisposed || !IsHandleCreated) {
+				return Task.FromResult(new ApiResponse(
+					HttpStatusCode.ServiceUnavailable,
+					new { error = "The form is not available." }));
+			}
+
+			if (!InvokeRequired) {
+				return Task.FromResult(HandleApiRequestOnUiThread(request));
+			}
+
+			var completion = new TaskCompletionSource<ApiResponse>(
+				TaskCreationOptions.RunContinuationsAsynchronously);
+
+			BeginInvoke(new Action(() => {
+				try {
+					var result = HandleApiRequestOnUiThread(request);
+					completion.SetResult(result);
+				}
+				catch (Exception ex) {
+					completion.SetException(ex);
+				}
+			}));
+
+			return completion.Task;
+		}
+
+		// Handle API requests on the UI thread, dispatching them to the appropriate handler based on the action specified in the request
+		private ApiResponse HandleApiRequestOnUiThread(ApiRequest request) {
+			if (request.TokenId is null || string.IsNullOrWhiteSpace(request.Device)) {
+				return new ApiResponse(
+					HttpStatusCode.BadRequest,
+					new { error = "TokenId and Gerät are required." });
+			}
+
+			switch (request.Action) {
+				case "Zugangsanfrage":
+					ApiResponse response = HandleAccessRequest(request);
+					return response;
+
+				case "Zugangsbeendigung":
+					ApiResponse terminationResponse = HandleAccessTermination(request);
+					return terminationResponse;
+
+				default:
+					return new ApiResponse(
+						HttpStatusCode.BadRequest,
+						new { error = $"Unknown Aktion: {request.Action}" });
+			}
+		}
+		#endregion
+
+		#region Access Request and Termination Logic
+		// Handle access request from the LAN HTTP listener, confirm or deny access based on the user's permissions and the device being accessed
+		private ApiResponse HandleAccessRequest(ApiRequest request) {
+			if (request.TokenId is null || string.IsNullOrWhiteSpace(request.Device)) {
+				return new ApiResponse(
+					HttpStatusCode.BadRequest,
+					new { error = "TokenId and Gerät are required." });
+			}
+			// MessageBox.Show($"Access request received for device: {request.Device}, token: {request.TokenId}", "Access Request", MessageBoxButtons.OK, MessageBoxIcon.Information);
+			if (!IsTheUserAllowedToUseTheDevice(request.Device)) {
+				MessageBox.Show($"Zugang verweigert für: {_firstName} {_lastName}", "Zugang verweigert", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+				return new ApiResponse(
+					HttpStatusCode.Forbidden,
+					new {
+						Aktion = "Zugang verweigert",
+						vorname = _firstName,
+						nachname = _lastName,
+					});
+			}
+
+			// If the device is "Räumlichkeit", we need to perform a check-in for the user and log the start time in the database
+			if (request.Device == "Räumlichkeit") {
+				AssignTokenToUser(request.TokenId);
+				lbUsersWithTokens.Items.Add($"{_firstName} {_lastName}"); // Add the user to the list if not already present (check-in)
+			}
+			else {
+				// Log the start time of the device useage in the database for this user
+				using var conn = new SqlConnection(_connectionString);
+				conn.Open();
+				using (var cmd = new SqlCommand("EXECUTE GeräteNutzungStarten @TokenId, @Device", conn)) {
+					cmd.Parameters.AddWithValue("@TokenId", request.TokenId);
+					cmd.Parameters.AddWithValue("@Device", request.Device);
+					cmd.ExecuteNonQuery();
+				}
+				// Update the list of users that been assigned tokens with active device usage
+				var userName = $"{_firstName} {_lastName}".Trim();
+				for (var index = 0; index < lbUsersWithTokens.Items.Count; index++) {
+					var entry = lbUsersWithTokens.Items[index]?.ToString();
+					if (string.Equals(entry, userName, StringComparison.OrdinalIgnoreCase)) {
+						lbUsersWithTokens.Items[index] = $"{userName} - {request.Device}";
+					}
+				}
+			}
+			// request is positively processed, send positive response back to the requestor (access device)
+			return new ApiResponse(
+				HttpStatusCode.OK,
+				new {
+					action = "Zugang gestattet",
+					vorname = _firstName,
+					nachname = _lastName
+				});
+		}
+
+		// Handle access termination from the LAN HTTP listener, log the end of access in the database and update the UI accordingly
+		private ApiResponse HandleAccessTermination(ApiRequest request) {
+			// MessageBox.Show($"Access termination received for device: {request.Device}, token: {request.TokenId}", "Access Termination", MessageBoxButtons.OK, MessageBoxIcon.Information);
+			// If the device is "Räumlichkeit", we need to perform a check-out for the user and log the end time in the database
+			if (request.Device == "Räumlichkeit") {
+				ReleaseTokenAndEndSession(request.TokenId);
+			}
+			else {
+				// Log the end time of the device useage in the database for this user
+				using var conn = new SqlConnection(_connectionString);
+				conn.Open();
+				using (var cmd = new SqlCommand("EXECUTE GeräteNutzungBeenden @TokenId, @Device", conn)) {
+					cmd.Parameters.AddWithValue("@TokenId", request.TokenId);
+					cmd.Parameters.AddWithValue("@Device", request.Device);
+					cmd.ExecuteNonQuery();
+				}
+				// Update the list of users that been assigned tokens - remove this device usage
+				(var firstName, var lastName) = GetUserWithTokenDetails(request.TokenId); // get firstName and lastName based on the tokenId
+				var itemToRevise = $"{firstName} {lastName} - {request.Device}";
+				for (var index = 0; index < lbUsersWithTokens.Items.Count; index++) {
+					var entry = lbUsersWithTokens.Items[index]?.ToString();
+					if (string.Equals(entry, itemToRevise, StringComparison.OrdinalIgnoreCase)) {
+						lbUsersWithTokens.Items[index] = $"{firstName} {lastName}";
+					}
+				}
+
+			}
+			return new ApiResponse(
+				HttpStatusCode.OK,
+				new {
+					Aktion = "Zugang beendet",
+					Vorname = _firstName,
+					Nachname = _lastName
+				});
+			}
+
+		// Dispose of the HTTP listener when the form is closed
+		protected override void OnFormClosed(FormClosedEventArgs e) {
+			_listener.Dispose();
+			base.OnFormClosed(e);
+		}
+
+		#endregion
+
+		#region Form Load and Initialization Logic
 		// Load event handler for the form, loads tables and initializes controls
 		private void Form1_Load(object sender, EventArgs e) {
 			try {
@@ -58,7 +222,7 @@ namespace NuF_User_Administration {
 					try {
 						var imagePath = Path.Combine($"DeviceImages\\{deviceName}.png");
 						Bitmap bmp = new Bitmap(imagePath);
-						bmp.MakeTransparent(Color.White);
+						bmp.MakeTransparent(System.Drawing.Color.White);
 						pbDevice.Image = bmp;
 
 						// Add the tooltip text
@@ -84,7 +248,7 @@ namespace NuF_User_Administration {
 			}
 		}
 
-		// Fill the ComboBoxes with existing user first names for auto-complete
+		// Fill the ComboBoxe with existing user first names for auto-complete
 		private void FillListOfExistingUserFirstNames() {
 			var acFirstName = new AutoCompleteStringCollection();
 			using var conn = new SqlConnection(_connectionString);
@@ -103,7 +267,7 @@ namespace NuF_User_Administration {
 			cbFirstName.AutoCompleteCustomSource = acFirstName;
 		}
 
-		// Fill the ComboBoxes with existing user last names for auto-complete
+		// Fill the ComboBoxe with existing user last names for auto-complete
 		private void FillListOfExistingUserLastNames() {
 			var acLastName = new AutoCompleteStringCollection();
 			using var conn = new SqlConnection(_connectionString);
@@ -120,6 +284,98 @@ namespace NuF_User_Administration {
 			cbLastName.AutoCompleteMode = AutoCompleteMode.SuggestAppend;
 			cbLastName.AutoCompleteSource = AutoCompleteSource.CustomSource;
 			cbLastName.AutoCompleteCustomSource = acLastName;
+		}
+
+		// Clear all form fields to their default state
+		private void ClearFormFields() {
+			tbEmail.Text = string.Empty;
+			tbTelefon.Text = string.Empty;
+			dtJoinDate.Value = DateTime.Now;
+			lbMembership.SelectedIndex = 0;
+			tbNotes.Text = string.Empty;
+			cbNewsletter.Checked = false;
+			tbPLZ.Text = string.Empty;
+			SetVisualDevicePermissions("Clear"); // Update device permissions to reflect no user selected
+		}
+
+		// Check if email is valid when the text changes in the email textbox
+		private void tbEmail_TextChanged(object sender, EventArgs e) {
+			try {
+				var addr = new MailAddress(tbEmail.Text);
+				if (!addr.Address.Equals(tbEmail.Text, StringComparison.OrdinalIgnoreCase)) {
+					throw new FormatException();
+				}
+			}
+			catch (FormatException) {
+				MessageBox.Show("Bitte geben Sie eine gültige E-Mail-Adresse ein.", "Ungültige E-Mail", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+			}
+		}
+
+		// Print the registration form for this user
+		private void bPrint_Click(object sender, EventArgs e) {
+			if (string.IsNullOrEmpty(_firstName) || string.IsNullOrEmpty(_lastName)) return;
+
+			// Collect the personal information to fill in the Word document template
+			var itemsToPrint = new Dictionary<string, string> {
+				{ "Vorname", _firstName },
+				{ "Nachname", _lastName },
+				{ "Email", tbEmail.Text },
+				{ "Newsletter", cbNewsletter.Checked ? "Ja" : "Nein" },
+				{ "Telefon", tbTelefon.Text },
+				{ "PLZ", tbPLZ.Text },
+				{ "Startdatum", dtJoinDate.Value.ToString("dd.MM.yyyy") },
+				{ "Mitgliedschaftstyp", lbMembership.SelectedItem?.ToString() ?? "Kein Mitgliedschaft" },
+				{ "Notizen", tbNotes.Text }
+			};
+
+			// Now add all the devices that the user is allowed to use (and the ones that he is not allowed to use as well!)
+			using var conn = new SqlConnection(_connectionString);
+			conn.Open();
+			// Get the list of restricted devices including the ones that the user is trained to use, with trainig date and trainer name (using db function)
+			using (var cmdSelect = new SqlCommand("SELECT Gerätename, Schulungsdatum, Ausbilder " +
+													"FROM BenutzerGeräteschulung (@Vorname, @Nachname)", conn)) {
+				cmdSelect.Parameters.AddWithValue("@Vorname", _firstName);
+				cmdSelect.Parameters.AddWithValue("@Nachname", _lastName);
+				using (var reader = cmdSelect.ExecuteReader()) {
+					if (reader.Read()) {
+						// Add the device information to the itemsToPrint dictionary
+						do {
+							string deviceName = reader["Gerätename"].ToString();
+							string trainingDate = reader["Schulungsdatum"].ToString();
+							string trainerName = reader["Ausbilder"].ToString();
+							itemsToPrint.Add($"{deviceName}_Datum", trainingDate);
+							itemsToPrint.Add($"{deviceName}_Ausbilder", trainerName);
+						} while (reader.Read());
+					}
+				}
+			}
+			ReplaceWordDocumentFields("Templates\\RegistrationFormTemplate.docx", itemsToPrint);
+		}
+
+		// Fill the fields in a Word document template with the provided values and open it for printing or saving as PDF
+		private void ReplaceWordDocumentFields(string templatePath, Dictionary<string, string> values) {
+			try {
+				if (string.IsNullOrEmpty(templatePath)) throw new ArgumentNullException(nameof(templatePath));
+				if (values == null) throw new ArgumentNullException(nameof(values));
+				if (!File.Exists(templatePath)) throw new FileNotFoundException("Template not found", templatePath);
+				// Create writable copy so template remains unchanged
+				string outputPath = @".\Templates\TempRegistrationForm.docx";
+				File.Copy(@".\Templates\RegistrationFormTemplate.docx", outputPath, overwrite: true);
+				using (var doc = new Document()) {
+					doc.LoadFromFile(outputPath);
+					// Replace simple placeholders like {{Key}} 
+					foreach (var kv in values) {
+						string placeholder = "{{" + kv.Key + "}}";
+						doc.Replace(placeholder, kv.Value ?? string.Empty, true, true);
+					}
+					doc.SaveToFile(outputPath, FileFormat.Docx);
+				}
+				// open the result in Word where it can be printed or saved as PDF
+				Process.Start(new ProcessStartInfo(outputPath) { UseShellExecute = true });
+			}
+			catch (Exception ex) {
+				MessageBox.Show($"Fehler beim Erstellen des Registrierungsformulars: {ex.Message}", "Fehler", MessageBoxButtons.OK, MessageBoxIcon.Error);
+			}
 		}
 
 		#endregion
@@ -149,18 +405,6 @@ namespace NuF_User_Administration {
 			}
 		}
 
-		// Clear all form fields to their default state
-		private void ClearFormFields() {
-			tbEmail.Text = string.Empty;
-			tbTelefon.Text = string.Empty;
-			dtJoinDate.Value = DateTime.Now;
-			lbMembership.SelectedIndex = 0;
-			tbNotes.Text = string.Empty;
-			cbNewsletter.Checked = false;
-			tbPLZ.Text = string.Empty;
-			SetVisualDevicePermissions("Clear"); // Update device permissions to reflect no user selected
-		}
-
 		// returns true if the user exists, otherwise returns false
 		private bool UserExists() {
 			using var conn = new SqlConnection(_connectionString);
@@ -179,7 +423,7 @@ namespace NuF_User_Administration {
 		private void GetUserDetails() {
 			using var conn = new SqlConnection(_connectionString);
 			conn.Open();
-			using var cmd = new SqlCommand("SELECT Vorname, Nachname, Email, Telefon, Startdatum, Mitgliedschaftstyp, Notizen " +
+			using var cmd = new SqlCommand("SELECT Vorname, Nachname, Email, Telefon, PLZ, Startdatum, Mitgliedschaftstyp, Notizen " +
 				"FROM Benutzer WHERE Vorname = @Vorname AND Nachname = @Nachname", conn);
 			cmd.Parameters.Add(new SqlParameter("@Vorname", SqlDbType.NVarChar, 256) { Value = _firstName });
 			cmd.Parameters.Add(new SqlParameter("@Nachname", SqlDbType.NVarChar, 256) { Value = _lastName });
@@ -188,6 +432,7 @@ namespace NuF_User_Administration {
 			if (userDetails.Read()) {
 				tbEmail.Text = userDetails["Email"].ToString();
 				tbTelefon.Text = userDetails["Telefon"].ToString();
+				tbPLZ.Text = userDetails["PLZ"].ToString();
 				dtJoinDate.Value = Convert.ToDateTime(userDetails["Startdatum"]);
 				lbMembership.SelectedItem = userDetails["Mitgliedschaftstyp"].ToString();
 				tbNotes.Text = userDetails["Notizen"].ToString();
@@ -204,14 +449,15 @@ namespace NuF_User_Administration {
 		private void CreateNewUser() {
 			using var conn = new SqlConnection(_connectionString);
 			conn.Open();
-			using var cmd = new SqlCommand("INSERT INTO Benutzer (Vorname, Nachname, Email, Telefon, Startdatum, Mitgliedschaftstyp, Notizen) " +
-				"VALUES (@Vorname, @Nachname, @Email, @Telefon, @Startdatum, @Mitgliedschaftstyp, @Notizen)", conn);
+			using var cmd = new SqlCommand("INSERT INTO Benutzer (Vorname, Nachname, Email, Telefon, PLZ, Startdatum, Mitgliedschaftstyp, Notizen) " +
+				"VALUES (@Vorname, @Nachname, @Email, @Telefon, @PLZ, @Startdatum, @Mitgliedschaftstyp, @Notizen)", conn);
 
 			// Use SqlCommand to insert a new user
 			cmd.Parameters.Add(new SqlParameter("@Vorname", SqlDbType.NVarChar, 256) { Value = _firstName });
 			cmd.Parameters.Add(new SqlParameter("@Nachname", SqlDbType.NVarChar, 256) { Value = _lastName });
 			cmd.Parameters.Add(new SqlParameter("@Email", SqlDbType.NVarChar, 256) { Value = string.IsNullOrWhiteSpace(tbEmail.Text) ? "k.A." : tbEmail.Text.Trim() });
 			cmd.Parameters.Add(new SqlParameter("@Telefon", SqlDbType.NVarChar, 256) { Value = string.IsNullOrWhiteSpace(tbTelefon.Text) ? "k.A." : tbTelefon.Text.Trim() });
+			cmd.Parameters.Add(new SqlParameter("@PLZ", SqlDbType.NVarChar, 256) { Value = string.IsNullOrWhiteSpace(tbPLZ.Text) ? "k.A." : tbPLZ.Text.Trim() });
 			cmd.Parameters.Add(new SqlParameter("@Startdatum", SqlDbType.DateTime) { Value = dtJoinDate.Value });
 			lbMembership.SelectedIndex = lbMembership.SelectedIndex >= 0 ? lbMembership.SelectedIndex : 0; // Ensure a valid selection
 			cmd.Parameters.Add(new SqlParameter("@Mitgliedschaftstyp", SqlDbType.NVarChar, 256) { Value = lbMembership.SelectedItem.ToString() });
@@ -225,12 +471,13 @@ namespace NuF_User_Administration {
 		private void UpdateExistingUser() {
 			using var conn = new SqlConnection(_connectionString);
 			conn.Open();
-			using var cmd = new SqlCommand("UPDATE Benutzer SET Vorname = @Vorname, Nachname = @Nachname, Email = @Email, Telefon = @Telefon, " +
+			using var cmd = new SqlCommand("UPDATE Benutzer SET Vorname = @Vorname, Nachname = @Nachname, Email = @Email, Telefon = @Telefon, PLZ = @PLZ, " +
 				"Startdatum = @Startdatum, Mitgliedschaftstyp = @Mitgliedschaftstyp, Notizen = @Notizen WHERE Vorname = @Vorname AND Nachname = @Nachname", conn);
 			cmd.Parameters.Add(new SqlParameter("@Vorname", SqlDbType.NVarChar, 256) { Value = _firstName });
 			cmd.Parameters.Add(new SqlParameter("@Nachname", SqlDbType.NVarChar, 256) { Value = _lastName });
 			cmd.Parameters.Add(new SqlParameter("@Email", SqlDbType.NVarChar, 256) { Value = string.IsNullOrWhiteSpace(tbEmail.Text) ? "k.A." : tbEmail.Text.Trim() });
 			cmd.Parameters.Add(new SqlParameter("@Telefon", SqlDbType.NVarChar, 256) { Value = string.IsNullOrWhiteSpace(tbTelefon.Text) ? "k.A." : tbTelefon.Text.Trim() });
+			cmd.Parameters.Add(new SqlParameter("@PLZ", SqlDbType.NVarChar, 256) { Value = string.IsNullOrWhiteSpace(tbPLZ.Text) ? "k.A." : tbPLZ.Text.Trim() });
 			cmd.Parameters.Add(new SqlParameter("@Startdatum", SqlDbType.DateTime) { Value = dtJoinDate.Value });
 			lbMembership.SelectedIndex = lbMembership.SelectedIndex >= 0 ? lbMembership.SelectedIndex : 0; // Ensure a valid selection
 			cmd.Parameters.Add(new SqlParameter("@Mitgliedschaftstyp", SqlDbType.NVarChar, 256) { Value = lbMembership.SelectedItem.ToString() });
@@ -275,14 +522,14 @@ namespace NuF_User_Administration {
 				var deviceName = pbDevice.Tag?.ToString();
 				if (!string.IsNullOrEmpty(deviceName)) {
 					if (action == "Clear") {
-						pbDevice.BackColor = Color.White;
+						pbDevice.BackColor = System.Drawing.Color.White;
 					}
 					else {  // action == "Update"
 						if (IsTheUserAllowedToUseTheDevice(deviceName)) {
-							pbDevice.BackColor = Color.Green;
+							pbDevice.BackColor = System.Drawing.Color.Green;
 						}
 						else {
-							pbDevice.BackColor = Color.Red;
+							pbDevice.BackColor = System.Drawing.Color.Red;
 						}
 					}
 				}
@@ -303,7 +550,6 @@ namespace NuF_User_Administration {
 			}
 			return false;
 		}
-
 
 		// Offer to add the user to the device's allowed list
 		private void PictureBox_Click(object sender, EventArgs e) {
@@ -330,86 +576,54 @@ namespace NuF_User_Administration {
 			}
 		}
 
-		#endregion
-
-		#region debug - emulate events
-		// Open the DataDirect form to view and manage database tables
-		private void bDataDirect_Click(object sender, EventArgs e) {
-			using (var dlg = new DataDirect(_connectionString)) {
-				dlg.ShowDialog(this); // modal, this is owner
-			}
-		}
-
-		// A registered user arrives and is assigned a token for access to the facilities. This should be logged in the database.
-		private void bAssignToken_Click(object sender, EventArgs e) {
+		// Assign the token to the user and start a hall use session for this user, logging the start time in the database
+		private void AssignTokenToUser(string tokenId) {
 			if (string.IsNullOrEmpty(_firstName) || string.IsNullOrEmpty(_lastName)) return; // no user selected
-
-			// Update the user record in the database with his tokenId
-			int TokenId = 123; // this should be read from the token given to the user, for now we just use a dummy value
 
 			// Update the user record in the database with the tokenId
 			using var conn = new SqlConnection(_connectionString);
 			conn.Open();
-			using (var cmd = new SqlCommand("EXECUTE HallenNutzungStarten @FirstName, @LastName, @TokenId;", conn)) {
+			using (var cmd = new SqlCommand("EXECUTE TokenZuordnen @FirstName, @LastName, @TokenId;", conn)) {
 				cmd.Parameters.AddWithValue("@FirstName", _firstName);
 				cmd.Parameters.AddWithValue("@LastName", _lastName);
-				cmd.Parameters.AddWithValue("@TokenId", TokenId);
+				cmd.Parameters.AddWithValue("@TokenId", tokenId);
 				cmd.ExecuteNonQuery();
 			}
 
 			// Start a hall use session for this user and log the start time in the database
-			using (var cmd = new SqlCommand("EXECUTE GeräteNutzungStarten @FirstName, @LastName, @Device", conn)) {
-				cmd.Parameters.AddWithValue("@FirstName", _firstName);
-				cmd.Parameters.AddWithValue("@LastName", _lastName);
-				cmd.Parameters.AddWithValue("@Device", "Räumlichkeit");
+			using (var cmd = new SqlCommand("EXECUTE GeräteNutzungStarten @TokenId, Räumlichkeit", conn)) {
+				cmd.Parameters.AddWithValue("@TokenId", tokenId);
 				cmd.ExecuteNonQuery();
 			}
-
-			// Update the list of users that been assigned tokens
-			lbUsersWithTokens.Items.Add($"{_firstName} {_lastName}");
-		}
-
-		// The user has placed his token on one of the restricted devices.
-		// The system should check if the user is allowed to use this device and log the access attempt in the database.
-		private void bRequestAccess_Click(object sender, EventArgs e) {
-
-		}
-
-		// The user has removed his token from the device. The system should log this event in the database and calculate
-		// the relevant costs for the user based on the duration of use and the device's cost per hour.
-		private void bReleaseAccess_Click(object sender, EventArgs e) {
-
 		}
 
 		// the user has returned his token to the reception desk. The system should log this event in the database and
 		// calculate all the relevant costs for this user
-		private void bReleaseToken_Click(object sender, EventArgs e) {
-			int TokenId = 123; // this should be read from the token given to the user, for now we just use a dummy value
-			var (firstName, lastName) = GetUserWithTokenDetails(TokenId); // Get the user's first and last name based on the tokenId
-
+		private void ReleaseTokenAndEndSession(string TokenId) {
 			using var conn = new SqlConnection(_connectionString);
 			conn.Open();
+			// Get the user's first and last name based on the tokenId
+			var (firstName, lastName) = GetUserWithTokenDetails(TokenId);
 			// Stop booking time on the device 'Räumlichkeit' usage
-			using (var cmdExec = new SqlCommand("EXEC GeräteNutzungBeenden @FirstName, @LastName, @Device", conn)) {
-				cmdExec.Parameters.AddWithValue("@FirstName", firstName);
-				cmdExec.Parameters.AddWithValue("@LastName", lastName);
-				cmdExec.Parameters.AddWithValue("@Device", "Räumlichkeit");
+			using (var cmdExec = new SqlCommand("EXEC GeräteNutzungBeenden @TokenId, Räumlichkeit", conn)) {
+				cmdExec.Parameters.AddWithValue("@TokenId", TokenId);
 				cmdExec.ExecuteNonQuery();
 			}
-
 			// Update the user record in the database: remove the tokenId and log the end of the hall use session
-			using (var cmdExec = new SqlCommand("EXEC HallenNutzungBeenden @FirstName, @LastName", conn)) {
-				cmdExec.Parameters.AddWithValue("@FirstName", firstName);
-				cmdExec.Parameters.AddWithValue("@LastName", lastName);
+			using (var cmdExec = new SqlCommand("EXEC TokenFreigeben @TokenId", conn)) {
+				cmdExec.Parameters.AddWithValue("@TokenId", TokenId);
 				cmdExec.ExecuteNonQuery();
 			}
 			// Update the list of users that been assigned tokens
 			lbUsersWithTokens.Items.Remove($"{firstName} {lastName}");
-			PresentTheBill(firstName, lastName); // Present the bill for this user
+			//Show the payment form for this user
+			using (var dlg = new Bezahlung(_connectionString, firstName, lastName)) {
+				dlg.ShowDialog(this); // modal, this is owner
+			}
 		}
 
 		// Get the first and last name of the user associated with a given tokenId from the database
-		private (string firstName, string lastName) GetUserWithTokenDetails(int TokenId) {
+		private (string firstName, string lastName) GetUserWithTokenDetails(string TokenId) {
 			string firstName, lastName;
 			using var conn = new SqlConnection(_connectionString);
 			conn.Open();
@@ -422,68 +636,32 @@ namespace NuF_User_Administration {
 						lastName = reader["Nachname"].ToString();
 					}
 					else {
-						MessageBox.Show($"Kein Benutzer mit TokenId {TokenId} gefunden.", "Fehler", MessageBoxButtons.OK, MessageBoxIcon.Error);
-						return (string.Empty, string.Empty);
+						throw new Exception($"Kein Benutzer mit TokenId {TokenId} gefunden.");
 					}
 				} // reader disposed/closed here
 			}
 			return (firstName, lastName);
 		}
 
-		// Gather all the open costs to present a final bill
-		private void PresentTheBill(string firstName, string lastName) {
-			using var conn = new SqlConnection(_connectionString);
-			conn.Open();
-			using (var cmdSelect = new SqlCommand("SELECT Gerätename, Startzeit, Endzeit, Endkosten FROM Gerätenutzung " +
-				"WHERE Endzeit IS NOT NULL AND Endkosten IS NOT NULL AND Bezahlt IS NULL AND Vorname = @FirstName AND Nachname = @LastName", conn)) {
-				cmdSelect.Parameters.AddWithValue("@FirstName", firstName);
-				cmdSelect.Parameters.AddWithValue("@LastName", lastName);
-				using (var reader = cmdSelect.ExecuteReader()) {
-					if (reader.HasRows) {
-						// Display the open costs in a message box or a new form
-						StringBuilder sb = new StringBuilder();
-						sb.AppendLine($"Offene Posten für Benutzer {firstName} {lastName}:");
-						sb.AppendLine("Gerät\tStartzeit\tEndzeit\tKosten");
-						while (reader.Read()) {
-							string device = reader["Gerätename"] as string ?? string.Empty;
-							object sObj = reader["Startzeit"];
-							object eObj = reader["Endzeit"];
-							object cObj = reader["Endkosten"];
-							// Convert the database values to nullable types
-							DateTime? startDt = sObj == DBNull.Value ? (DateTime?)null : (sObj is DateTime dt ? dt : Convert.ToDateTime(sObj));
-							DateTime? endDt = eObj == DBNull.Value ? (DateTime?)null : (eObj is DateTime dt2 ? dt2 : Convert.ToDateTime(eObj));
-							decimal? chargeInCent = cObj == DBNull.Value ? (decimal?)null : Convert.ToDecimal(cObj);
-							decimal? chargInEuro = chargeInCent / 100m;
-							// Format the values for display
-							string startText = startDt.HasValue ? startDt.Value.ToString("HH:mm:ss") : string.Empty;
-							string endText = endDt.HasValue ? endDt.Value.ToString("HH:mm:ss") : string.Empty;
-							string chargeText = chargInEuro.HasValue ? chargInEuro.Value.ToString("C2") : string.Empty;
-							// Append the formatted line to the StringBuilder
-							sb.AppendLine($"{device}\t\t{startText}\t{endText}\t{chargeText}");
-						}
-						MessageBox.Show(sb.ToString(), "Offene Posten", MessageBoxButtons.OK, MessageBoxIcon.Information);
-					}
-					else {
-						MessageBox.Show($"Keine offene Posten für Benutzer {firstName} {lastName} gefunden.", "Keine offenen Posten", MessageBoxButtons.OK, MessageBoxIcon.Information);
-					}
-				}
-			}
-		}
-
-
-
 		#endregion
 
-		private void tbEmail_TextChanged(object sender, EventArgs e) {
-			try {
-				var addr = new MailAddress(tbEmail.Text);
-				if (!addr.Address.Equals(tbEmail.Text, StringComparison.OrdinalIgnoreCase)) {
-					throw new FormatException();
-				}
-			}
-			catch (FormatException) {
-				MessageBox.Show("Bitte geben Sie eine gültige E-Mail-Adresse ein.", "Ungültige E-Mail", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+
+		#region short-cut buttons - these may need to be removed in the future, but for now they are useful for testing and debugging
+		// Show the payment form for the currently selected user
+		private void bShowPayment_Click(object sender, EventArgs e) {
+			if (string.IsNullOrEmpty(_firstName) || string.IsNullOrEmpty(_lastName)) return;
+			//Show the payment form for this user
+			using (var dlg = new Bezahlung(_connectionString, _firstName, _lastName)) {
+				dlg.ShowDialog(this); // modal, this is owner
 			}
 		}
+
+		// Open the DataDirect form to view and manage database tables
+		private void bDataDirect_Click(object sender, EventArgs e) {
+			using (var dlg = new DataDirect(_connectionString)) {
+				dlg.ShowDialog(this); // modal, this is owner
+			}
+		}
+		#endregion
 	}
 }

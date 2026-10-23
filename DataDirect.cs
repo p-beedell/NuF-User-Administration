@@ -13,8 +13,9 @@ namespace NuF_User_Administration {
 			LoadTables();
 		}
 
+		// Load the list of tables from the database into the combo box.
 		private void LoadTables() {
-			var sql = "SELECT TABLE_SCHEMA, TABLE_NAME FROM INFORMATION_SCHEMA.TABLES WHERE TABLE_TYPE = 'BASE TABLE' ORDER BY TABLE_SCHEMA, TABLE_NAME";
+			var sql = "SELECT TABLE_NAME FROM INFORMATION_SCHEMA.TABLES WHERE TABLE_TYPE = 'BASE TABLE' ORDER BY TABLE_NAME";
 
 			using var conn = new SqlConnection(_connectionString);
 			using var da = new SqlDataAdapter(sql, conn);
@@ -24,23 +25,19 @@ namespace NuF_User_Administration {
 			comboTables.Items.Clear();
 
 			foreach (DataRow row in dt.Rows) {
-				var schema = row["TABLE_SCHEMA"].ToString();
+				//var schema = row["TABLE_SCHEMA"].ToString();
 				var name = row["TABLE_NAME"].ToString();
-				comboTables.Items.Add($"{schema}.{name}");
+				//comboTables.Items.Add($"{schema}.{name}");
+				comboTables.Items.Add($"{name}");
 			}
 
 			if (comboTables.Items.Count > 0)
 				comboTables.SelectedIndex = 0;
 		}
 
-		private void LoadTableData(string schemaAndName) {
-			var parts = schemaAndName.Split('.');
-			if (parts.Length != 2) return;
-
-			var schema = parts[0].Replace("'", "''");
-			var table = parts[1].Replace("'", "''");
-
-			var sql = $"SELECT * FROM [{schema}].[{table}]";
+		// Load the data from the selected table into the DataGridView.
+		private void LoadTableData(string tableName) {
+			var sql = $"SELECT * FROM [{tableName}]";
 
 			using var conn = new SqlConnection(_connectionString);
 			using var da = new SqlDataAdapter(sql, conn);
@@ -49,6 +46,7 @@ namespace NuF_User_Administration {
 			dataGridView.DataSource = dt;
 		}
 
+		// When the user selects a different table from the combo box, load its data into the DataGridView.
 		private void comboTables_SelectedIndexChanged(object sender, EventArgs e) {
 			var table = comboTables.SelectedItem as string;
 			if (string.IsNullOrEmpty(table)) return;
@@ -71,15 +69,8 @@ namespace NuF_User_Administration {
 				return;
 			}
 
-			var schemaAndName = comboTables.SelectedItem as string;
-			var parts = schemaAndName.Split('.');
-			if (parts.Length != 2) return;
-
-			var schema = parts[0].Replace("'", "''");
-			var table = parts[1].Replace("'", "''");
-
-			var sql = $"SELECT * FROM [{schema}].[{table}]";
-
+			var tableName = comboTables.SelectedItem as string;
+			var sql = $"SELECT * FROM [{tableName}]";
 			if (!(dataGridView.DataSource is DataTable dt)) {
 				MessageBox.Show("No changes to save or unexpected data source.", "Information", MessageBoxButtons.OK, MessageBoxIcon.Information);
 				return;
@@ -127,7 +118,26 @@ namespace NuF_User_Administration {
 			}
 		}
 
-		private void button1_Click(object sender, EventArgs e) {
+		// Export the currently displayed data to a CSV file when the "Export" button is clicked
+		private void bExport_Click(object sender, EventArgs e) {
+			string CsvFpath = $"C:\\CsvExport\\{comboTables.SelectedItem as string}-{DateTime.Now:yyyyMMdd}.csv";
+			using (StreamWriter csvFileWriter = new StreamWriter(CsvFpath, false)) {
+				// Write column headers
+				string columnHeaderText = string.Join(",", dataGridView.Columns.Cast<DataGridViewColumn>().Select(column => column.HeaderText));
+				csvFileWriter.WriteLine(columnHeaderText);
+				// Write rows
+				foreach (DataGridViewRow row in dataGridView.Rows) {
+					if (!row.IsNewRow) {
+						string rowData = string.Join(",", row.Cells.Cast<DataGridViewCell>().Select(cell => cell.Value?.ToString() ?? ""));
+						csvFileWriter.WriteLine(rowData);
+					}
+				}
+			}
+			MessageBox.Show($"Data exported to {CsvFpath}", "Export Complete", MessageBoxButtons.OK, MessageBoxIcon.Information);
+		}
+
+		// Save changes when the "Commit" button is clicked
+		private void bCommit_Click(object sender, EventArgs e) {
 			SaveChanges();
 		}
 	}

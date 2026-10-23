@@ -62,13 +62,11 @@
 			label10 = new Label();
 			tbPLZ = new TextBox();
 			bDataDirect = new Button();
-			bAssignToken = new Button();
-			bRequestAccess = new Button();
-			bReleaseAccess = new Button();
-			bReleaseToken = new Button();
 			groupBox1 = new GroupBox();
 			lbUsersWithTokens = new ListBox();
 			toolTip1 = new ToolTip(components);
+			bShowPayment = new Button();
+			bPrint = new Button();
 			gbGeräte.SuspendLayout();
 			((System.ComponentModel.ISupportInitialize)pictureBox11).BeginInit();
 			((System.ComponentModel.ISupportInitialize)pictureBox10).BeginInit();
@@ -109,7 +107,7 @@
 			// 
 			tbEmail.Location = new Point(105, 70);
 			tbEmail.Name = "tbEmail";
-			tbEmail.Size = new Size(430, 23);
+			tbEmail.Size = new Size(331, 23);
 			tbEmail.TabIndex = 3;
 			tbEmail.Leave += tbEmail_TextChanged;
 			// 
@@ -118,9 +116,9 @@
 			label4.AutoSize = true;
 			label4.Location = new Point(16, 78);
 			label4.Name = "label4";
-			label4.Size = new Size(36, 15);
+			label4.Size = new Size(41, 15);
 			label4.TabIndex = 8;
-			label4.Text = "Email";
+			label4.Text = "E-Mail";
 			// 
 			// label5
 			// 
@@ -214,6 +212,7 @@
 			lbMembership.FormattingEnabled = true;
 			lbMembership.Location = new Point(355, 130);
 			lbMembership.Name = "lbMembership";
+			lbMembership.ScrollAlwaysVisible = true;
 			lbMembership.Size = new Size(260, 34);
 			lbMembership.TabIndex = 8;
 			// 
@@ -372,7 +371,7 @@
 			// cbNewsletter
 			// 
 			cbNewsletter.AutoSize = true;
-			cbNewsletter.Location = new Point(541, 77);
+			cbNewsletter.Location = new Point(453, 77);
 			cbNewsletter.Name = "cbNewsletter";
 			cbNewsletter.Size = new Size(82, 19);
 			cbNewsletter.TabIndex = 4;
@@ -392,7 +391,7 @@
 			// 
 			tbPLZ.Location = new Point(355, 99);
 			tbPLZ.Name = "tbPLZ";
-			tbPLZ.Size = new Size(260, 23);
+			tbPLZ.Size = new Size(180, 23);
 			tbPLZ.TabIndex = 6;
 			// 
 			// bDataDirect
@@ -404,46 +403,6 @@
 			bDataDirect.Text = "Data direkt";
 			bDataDirect.UseVisualStyleBackColor = true;
 			bDataDirect.Click += bDataDirect_Click;
-			// 
-			// bAssignToken
-			// 
-			bAssignToken.Location = new Point(16, 447);
-			bAssignToken.Name = "bAssignToken";
-			bAssignToken.Size = new Size(88, 29);
-			bAssignToken.TabIndex = 26;
-			bAssignToken.Text = "Assign token";
-			bAssignToken.UseVisualStyleBackColor = true;
-			bAssignToken.Click += bAssignToken_Click;
-			// 
-			// bRequestAccess
-			// 
-			bRequestAccess.Location = new Point(110, 447);
-			bRequestAccess.Name = "bRequestAccess";
-			bRequestAccess.Size = new Size(101, 29);
-			bRequestAccess.TabIndex = 27;
-			bRequestAccess.Text = "Request access";
-			bRequestAccess.UseVisualStyleBackColor = true;
-			bRequestAccess.Click += bRequestAccess_Click;
-			// 
-			// bReleaseAccess
-			// 
-			bReleaseAccess.Location = new Point(217, 447);
-			bReleaseAccess.Name = "bReleaseAccess";
-			bReleaseAccess.Size = new Size(101, 29);
-			bReleaseAccess.TabIndex = 28;
-			bReleaseAccess.Text = "Release access";
-			bReleaseAccess.UseVisualStyleBackColor = true;
-			bReleaseAccess.Click += bReleaseAccess_Click;
-			// 
-			// bReleaseToken
-			// 
-			bReleaseToken.Location = new Point(324, 447);
-			bReleaseToken.Name = "bReleaseToken";
-			bReleaseToken.Size = new Size(88, 29);
-			bReleaseToken.TabIndex = 29;
-			bReleaseToken.Text = "Release token";
-			bReleaseToken.UseVisualStyleBackColor = true;
-			bReleaseToken.Click += bReleaseToken_Click;
 			// 
 			// groupBox1
 			// 
@@ -469,16 +428,35 @@
 			lbUsersWithTokens.TabStop = false;
 			lbUsersWithTokens.UseTabStops = false;
 			// 
+			// bShowPayment
+			// 
+			bShowPayment.Location = new Point(418, 447);
+			bShowPayment.Name = "bShowPayment";
+			bShowPayment.Size = new Size(99, 29);
+			bShowPayment.TabIndex = 31;
+			bShowPayment.Text = "Show payment";
+			bShowPayment.UseVisualStyleBackColor = true;
+			bShowPayment.Click += bShowPayment_Click;
+			// 
+			// bPrint
+			// 
+			bPrint.Font = new Font("Segoe UI", 6.75F, FontStyle.Regular, GraphicsUnit.Point, 0);
+			bPrint.Location = new Point(541, 74);
+			bPrint.Name = "bPrint";
+			bPrint.Size = new Size(74, 48);
+			bPrint.TabIndex = 32;
+			bPrint.Text = "Anmeldung ausdrucken";
+			bPrint.UseVisualStyleBackColor = true;
+			bPrint.Click += bPrint_Click;
+			// 
 			// mainForm
 			// 
 			AcceptButton = bSubmit;
 			AutoScaleMode = AutoScaleMode.None;
 			ClientSize = new Size(863, 482);
+			Controls.Add(bPrint);
+			Controls.Add(bShowPayment);
 			Controls.Add(groupBox1);
-			Controls.Add(bReleaseToken);
-			Controls.Add(bReleaseAccess);
-			Controls.Add(bRequestAccess);
-			Controls.Add(bAssignToken);
 			Controls.Add(bDataDirect);
 			Controls.Add(tbPLZ);
 			Controls.Add(label10);
@@ -560,12 +538,10 @@
 		private TextBox tbPLZ;
 		private Button bDataDirect;
 		private PictureBox pictureBox11;
-		private Button bAssignToken;
-		private Button bRequestAccess;
-		private Button bReleaseAccess;
-		private Button bReleaseToken;
 		private GroupBox groupBox1;
 		private ListBox lbUsersWithTokens;
 		private ToolTip toolTip1;
+		private Button bShowPayment;
+		private Button bPrint;
 	}
 }
