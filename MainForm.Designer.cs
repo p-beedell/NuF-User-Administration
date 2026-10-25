@@ -65,8 +65,8 @@
 			groupBox1 = new GroupBox();
 			lbUsersWithTokens = new ListBox();
 			toolTip1 = new ToolTip(components);
-			bShowPayment = new Button();
 			bPrint = new Button();
+			bShowPayment = new Button();
 			gbGeräte.SuspendLayout();
 			((System.ComponentModel.ISupportInitialize)pictureBox11).BeginInit();
 			((System.ComponentModel.ISupportInitialize)pictureBox10).BeginInit();
@@ -91,6 +91,7 @@
 			bSubmit.Size = new Size(74, 52);
 			bSubmit.TabIndex = 2;
 			bSubmit.Text = "Submit";
+			toolTip1.SetToolTip(bSubmit, "Klicken Sie hier, um vorgenommene Änderungen \r\nan den Benutzerdaten zu speichern.");
 			bSubmit.UseVisualStyleBackColor = true;
 			bSubmit.Click += bSubmit_Click;
 			// 
@@ -109,6 +110,7 @@
 			tbEmail.Name = "tbEmail";
 			tbEmail.Size = new Size(331, 23);
 			tbEmail.TabIndex = 3;
+			toolTip1.SetToolTip(tbEmail, "E-Mail ist unser primärer Kommunikationsweg; eine gültige \r\nAngabe ist daher hilfreich (aber nicht zwingend erforderlich).");
 			tbEmail.Leave += tbEmail_TextChanged;
 			// 
 			// label4
@@ -135,6 +137,7 @@
 			dtJoinDate.Name = "dtJoinDate";
 			dtJoinDate.Size = new Size(155, 23);
 			dtJoinDate.TabIndex = 7;
+			toolTip1.SetToolTip(dtJoinDate, "Standardmäßig ist das Beitrittsdatum der heutige Tag; bei der \r\nDateneingabe für bereits bestehende Nutzer kann jedoch ein \r\nfrüheres Datum gewählt werden.");
 			// 
 			// label6
 			// 
@@ -152,6 +155,7 @@
 			tbNotes.Size = new Size(510, 101);
 			tbNotes.TabIndex = 9;
 			tbNotes.Text = "";
+			toolTip1.SetToolTip(tbNotes, resources.GetString("tbNotes.ToolTip"));
 			// 
 			// cbFirstName
 			// 
@@ -160,6 +164,7 @@
 			cbFirstName.Name = "cbFirstName";
 			cbFirstName.Size = new Size(430, 23);
 			cbFirstName.TabIndex = 1;
+			toolTip1.SetToolTip(cbFirstName, "Der Vorname des Benutzers ist erforderlich. Vorhandene Einträge \r\nwerden aufgelistet – Sie können einen davon auswählen, falls er \r\nzutrifft, oder einfach den Namen eingeben.");
 			cbFirstName.SelectedValueChanged += cbFirstName_SelectedValueChanged;
 			cbFirstName.TextChanged += cbFirstName_SelectedValueChanged;
 			// 
@@ -170,6 +175,7 @@
 			cbLastName.Name = "cbLastName";
 			cbLastName.Size = new Size(430, 23);
 			cbLastName.TabIndex = 2;
+			toolTip1.SetToolTip(cbLastName, "Der Nachname des Benutzers ist erforderlich. Vorhandene \r\nEinträge werden aufgelistet – Sie können einen davon \r\nauswählen, falls er zutrifft, oder einfach den Namen eingeben.");
 			cbLastName.SelectedValueChanged += cbLastName_SelectedValueChanged;
 			cbLastName.TextChanged += cbLastName_SelectedValueChanged;
 			// 
@@ -188,6 +194,7 @@
 			tbTelefon.Name = "tbTelefon";
 			tbTelefon.Size = new Size(196, 23);
 			tbTelefon.TabIndex = 5;
+			toolTip1.SetToolTip(tbTelefon, "Eine gültige Telefonnummer ist hilfreich, \r\naber nicht zwingend erforderlich.");
 			// 
 			// label8
 			// 
@@ -215,6 +222,7 @@
 			lbMembership.ScrollAlwaysVisible = true;
 			lbMembership.Size = new Size(260, 34);
 			lbMembership.TabIndex = 8;
+			toolTip1.SetToolTip(lbMembership, "Standardmäßig haben neue Nutzer keine Mitgliedschaft, \r\ndoch dies kann sich im Laufe der Zeit ändern.");
 			// 
 			// gbGeräte
 			// 
@@ -236,7 +244,8 @@
 			gbGeräte.Size = new Size(600, 167);
 			gbGeräte.TabIndex = 21;
 			gbGeräte.TabStop = false;
-			gbGeräte.Text = "Einführungspflichtig Einrichtungen";
+			gbGeräte.Text = "Einführungspflicht Einrichtungen";
+			toolTip1.SetToolTip(gbGeräte, resources.GetString("gbGeräte.ToolTip"));
 			// 
 			// pictureBox11
 			// 
@@ -376,6 +385,7 @@
 			cbNewsletter.Size = new Size(82, 19);
 			cbNewsletter.TabIndex = 4;
 			cbNewsletter.Text = "Newsletter";
+			toolTip1.SetToolTip(cbNewsletter, "Hier ankreuzen, falls der Nutzer unseren Newsletter erhalten \r\nmöchte – hierfür ist eine gültige E-Mail-Adresse erforderlich.");
 			cbNewsletter.UseVisualStyleBackColor = true;
 			// 
 			// label10
@@ -393,13 +403,14 @@
 			tbPLZ.Name = "tbPLZ";
 			tbPLZ.Size = new Size(180, 23);
 			tbPLZ.TabIndex = 6;
+			toolTip1.SetToolTip(tbPLZ, "Eine gültige Postleitzahl oder Ort ist hilfreich, \r\naber nicht zwingend erforderlich.");
 			// 
 			// bDataDirect
 			// 
 			bDataDirect.Location = new Point(523, 447);
 			bDataDirect.Name = "bDataDirect";
 			bDataDirect.Size = new Size(88, 29);
-			bDataDirect.TabIndex = 25;
+			bDataDirect.TabIndex = 0;
 			bDataDirect.Text = "Data direkt";
 			bDataDirect.UseVisualStyleBackColor = true;
 			bDataDirect.Click += bDataDirect_Click;
@@ -418,6 +429,7 @@
 			// 
 			lbUsersWithTokens.BorderStyle = BorderStyle.None;
 			lbUsersWithTokens.Dock = DockStyle.Fill;
+			lbUsersWithTokens.Font = new Font("Segoe UI", 9F, FontStyle.Regular, GraphicsUnit.Point, 0);
 			lbUsersWithTokens.FormattingEnabled = true;
 			lbUsersWithTokens.Location = new Point(3, 19);
 			lbUsersWithTokens.Name = "lbUsersWithTokens";
@@ -426,28 +438,30 @@
 			lbUsersWithTokens.Sorted = true;
 			lbUsersWithTokens.TabIndex = 0;
 			lbUsersWithTokens.TabStop = false;
+			toolTip1.SetToolTip(lbUsersWithTokens, "Hier sind alle aktuell angemeldeten Benutzer aufgelistet, zusammen \r\nmit der Information, ob sie ein eingeschränktes Gerät verwenden.");
 			lbUsersWithTokens.UseTabStops = false;
+			// 
+			// bPrint
+			// 
+			bPrint.Font = new Font("Calibri Light", 9F, FontStyle.Regular, GraphicsUnit.Point, 0);
+			bPrint.Location = new Point(541, 70);
+			bPrint.Name = "bPrint";
+			bPrint.Size = new Size(74, 52);
+			bPrint.TabIndex = 32;
+			bPrint.Text = "Anmeldung ausdrucken";
+			toolTip1.SetToolTip(bPrint, "Um unsere Papierunterlagen vollständig zu halten, sollte \r\njede neue Benutzerregistrierung ausgedruckt und abgelegt \r\nwerden. Dies ermöglicht die Erfassung von Unterschriften.");
+			bPrint.UseVisualStyleBackColor = true;
+			bPrint.Click += bPrint_Click;
 			// 
 			// bShowPayment
 			// 
 			bShowPayment.Location = new Point(418, 447);
 			bShowPayment.Name = "bShowPayment";
 			bShowPayment.Size = new Size(99, 29);
-			bShowPayment.TabIndex = 31;
+			bShowPayment.TabIndex = 0;
 			bShowPayment.Text = "Show payment";
 			bShowPayment.UseVisualStyleBackColor = true;
 			bShowPayment.Click += bShowPayment_Click;
-			// 
-			// bPrint
-			// 
-			bPrint.Font = new Font("Segoe UI", 6.75F, FontStyle.Regular, GraphicsUnit.Point, 0);
-			bPrint.Location = new Point(541, 74);
-			bPrint.Name = "bPrint";
-			bPrint.Size = new Size(74, 48);
-			bPrint.TabIndex = 32;
-			bPrint.Text = "Anmeldung ausdrucken";
-			bPrint.UseVisualStyleBackColor = true;
-			bPrint.Click += bPrint_Click;
 			// 
 			// mainForm
 			// 

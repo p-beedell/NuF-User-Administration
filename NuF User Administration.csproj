@@ -43,6 +43,9 @@
     <None Update="DeviceImages\NagelUndFadenLogo.png">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </None>
+    <None Update="DeviceImages\Räumlichkeit.png">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
     <None Update="Formatkreissaege.png">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </None>

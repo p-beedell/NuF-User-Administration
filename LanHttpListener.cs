@@ -108,15 +108,6 @@ internal sealed class LanHttpListener : IDisposable
 
 			var request = JsonSerializer.Deserialize<ApiRequest>(json);
 
-			//if (request is null || string.IsNullOrWhiteSpace(request.Action)) {
-			//	await WriteJsonAsync(
-			//		context.Response,
-			//		HttpStatusCode.BadRequest,
-			//		new { error = "The Aktion property is required." });
-
-			//	return;
-			//}
-
 			var result = await _requestHandler(request).ConfigureAwait(false);
 
 			await WriteJsonAsync(

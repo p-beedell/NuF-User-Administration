@@ -17,7 +17,6 @@ namespace NuF_User_Administration {
 		private readonly ToolTip _deviceToolTip = new ToolTip();
 		// HTTP listener for LAN communication
 		private readonly LanHttpListener _listener;
-		#region Setting thing up for the form and controls
 		// Constructor for the form, initializes components and sets up the Load event handler
 		public mainForm() {
 			InitializeComponent();
@@ -71,7 +70,7 @@ namespace NuF_User_Administration {
 			if (request.TokenId is null || string.IsNullOrWhiteSpace(request.Device)) {
 				return new ApiResponse(
 					HttpStatusCode.BadRequest,
-					new { error = "TokenId and Gerät are required." });
+					new { error = "Token-ID and Gerät are required." });
 			}
 
 			switch (request.Action) {
@@ -94,20 +93,14 @@ namespace NuF_User_Administration {
 		#region Access Request and Termination Logic
 		// Handle access request from the LAN HTTP listener, confirm or deny access based on the user's permissions and the device being accessed
 		private ApiResponse HandleAccessRequest(ApiRequest request) {
-			if (request.TokenId is null || string.IsNullOrWhiteSpace(request.Device)) {
-				return new ApiResponse(
-					HttpStatusCode.BadRequest,
-					new { error = "TokenId and Gerät are required." });
-			}
-			// MessageBox.Show($"Access request received for device: {request.Device}, token: {request.TokenId}", "Access Request", MessageBoxButtons.OK, MessageBoxIcon.Information);
 			if (!IsTheUserAllowedToUseTheDevice(request.Device)) {
-				MessageBox.Show($"Zugang verweigert für: {_firstName} {_lastName}", "Zugang verweigert", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+				// MessageBox.Show($"Zugang verweigert für: {_firstName} {_lastName}", "Zugang verweigert", MessageBoxButtons.OK, MessageBoxIcon.Warning);
 				return new ApiResponse(
 					HttpStatusCode.Forbidden,
 					new {
 						Aktion = "Zugang verweigert",
-						vorname = _firstName,
-						nachname = _lastName,
+						Vorname = _firstName,
+						Nachname = _lastName,
 					});
 			}
 
@@ -116,7 +109,14 @@ namespace NuF_User_Administration {
 				AssignTokenToUser(request.TokenId);
 				lbUsersWithTokens.Items.Add($"{_firstName} {_lastName}"); // Add the user to the list if not already present (check-in)
 			}
-			else {
+			else { // For other devices, we just log the start time of the device usage in the database
+				// First check that this token ID is associated with a user
+				(var firstName, var lastName) = GetUserWithTokenDetails(request.TokenId); // this will get the firstName and lastName of the user with the tokenId
+				if (string.IsNullOrEmpty(firstName) || string.IsNullOrEmpty(lastName)) {
+					return new ApiResponse(
+						HttpStatusCode.BadRequest,
+						new { Aktion = $"Zugang verweigert - Token unbekannt" });
+				}
 				// Log the start time of the device useage in the database for this user
 				using var conn = new SqlConnection(_connectionString);
 				conn.Open();
@@ -138,9 +138,9 @@ namespace NuF_User_Administration {
 			return new ApiResponse(
 				HttpStatusCode.OK,
 				new {
-					action = "Zugang gestattet",
-					vorname = _firstName,
-					nachname = _lastName
+					Aktion = "Zugang gestattet",
+					Vorname = _firstName,
+					Nachname = _lastName
 				});
 		}
 
@@ -148,10 +148,10 @@ namespace NuF_User_Administration {
 		private ApiResponse HandleAccessTermination(ApiRequest request) {
 			// MessageBox.Show($"Access termination received for device: {request.Device}, token: {request.TokenId}", "Access Termination", MessageBoxButtons.OK, MessageBoxIcon.Information);
 			// If the device is "Räumlichkeit", we need to perform a check-out for the user and log the end time in the database
-			if (request.Device == "Räumlichkeit") {
-				ReleaseTokenAndEndSession(request.TokenId);
-			}
-			else {
+			string firstName = string.Empty;
+			string lastName = string.Empty;
+			(firstName, lastName) = GetUserWithTokenDetails(request.TokenId); // get firstName and lastName based on the tokenId
+			if (request.Device != "Räumlichkeit") {
 				// Log the end time of the device useage in the database for this user
 				using var conn = new SqlConnection(_connectionString);
 				conn.Open();
@@ -161,7 +161,6 @@ namespace NuF_User_Administration {
 					cmd.ExecuteNonQuery();
 				}
 				// Update the list of users that been assigned tokens - remove this device usage
-				(var firstName, var lastName) = GetUserWithTokenDetails(request.TokenId); // get firstName and lastName based on the tokenId
 				var itemToRevise = $"{firstName} {lastName} - {request.Device}";
 				for (var index = 0; index < lbUsersWithTokens.Items.Count; index++) {
 					var entry = lbUsersWithTokens.Items[index]?.ToString();
@@ -169,16 +168,19 @@ namespace NuF_User_Administration {
 						lbUsersWithTokens.Items[index] = $"{firstName} {lastName}";
 					}
 				}
-
 			}
+			else { // on leaving the hall...
+				ReleaseTokenAndEndSession(request.TokenId);
+			}
+			// end the http session
 			return new ApiResponse(
 				HttpStatusCode.OK,
 				new {
 					Aktion = "Zugang beendet",
-					Vorname = _firstName,
-					Nachname = _lastName
+					Vorname = firstName,
+					Nachname = lastName
 				});
-			}
+		}
 
 		// Dispose of the HTTP listener when the form is closed
 		protected override void OnFormClosed(FormClosedEventArgs e) {
@@ -238,7 +240,7 @@ namespace NuF_User_Administration {
 		// Fill the ListBox with membership types from the database
 		private void FillListOfMembershipTypes() {
 			using var conn = new SqlConnection(_connectionString);
-			var sql = "SELECT Mitgliedschaftstyp FROM Mitgliedschaftstypen ORDER BY Rheinfolge";
+			var sql = "SELECT Mitgliedschaftstyp FROM Mitgliedschaftstypen ORDER BY Reihenfolge";
 			using var cmd = new SqlCommand(sql, conn);
 			conn.Open();
 			using var rdr = cmd.ExecuteReader();
@@ -259,7 +261,9 @@ namespace NuF_User_Administration {
 			while (rdr.Read()) {
 				var firstName = rdr.GetString(0);
 				acFirstName.Add(firstName);
-				cbFirstName.Items.Add(firstName); // optional: keep items for dropdown
+				if (!cbFirstName.Items.Contains(firstName)) {
+					cbFirstName.Items.Add(firstName);
+				}
 			}
 			cbFirstName.DropDownStyle = ComboBoxStyle.DropDown;
 			cbFirstName.AutoCompleteMode = AutoCompleteMode.SuggestAppend;
@@ -278,7 +282,9 @@ namespace NuF_User_Administration {
 			while (rdr.Read()) {
 				var lastName = rdr.GetString(0);
 				acLastName.Add(lastName);
-				cbLastName.Items.Add(lastName); // optional: keep items for dropdown
+				if (!cbLastName.Items.Contains(lastName)) {
+					cbLastName.Items.Add(lastName);
+				}
 			}
 			cbLastName.DropDownStyle = ComboBoxStyle.DropDown;
 			cbLastName.AutoCompleteMode = AutoCompleteMode.SuggestAppend;
@@ -300,6 +306,7 @@ namespace NuF_User_Administration {
 
 		// Check if email is valid when the text changes in the email textbox
 		private void tbEmail_TextChanged(object sender, EventArgs e) {
+			if (string.IsNullOrEmpty(tbEmail.Text)) return;
 			try {
 				var addr = new MailAddress(tbEmail.Text);
 				if (!addr.Address.Equals(tbEmail.Text, StringComparison.OrdinalIgnoreCase)) {
@@ -311,72 +318,6 @@ namespace NuF_User_Administration {
 			}
 		}
 
-		// Print the registration form for this user
-		private void bPrint_Click(object sender, EventArgs e) {
-			if (string.IsNullOrEmpty(_firstName) || string.IsNullOrEmpty(_lastName)) return;
-
-			// Collect the personal information to fill in the Word document template
-			var itemsToPrint = new Dictionary<string, string> {
-				{ "Vorname", _firstName },
-				{ "Nachname", _lastName },
-				{ "Email", tbEmail.Text },
-				{ "Newsletter", cbNewsletter.Checked ? "Ja" : "Nein" },
-				{ "Telefon", tbTelefon.Text },
-				{ "PLZ", tbPLZ.Text },
-				{ "Startdatum", dtJoinDate.Value.ToString("dd.MM.yyyy") },
-				{ "Mitgliedschaftstyp", lbMembership.SelectedItem?.ToString() ?? "Kein Mitgliedschaft" },
-				{ "Notizen", tbNotes.Text }
-			};
-
-			// Now add all the devices that the user is allowed to use (and the ones that he is not allowed to use as well!)
-			using var conn = new SqlConnection(_connectionString);
-			conn.Open();
-			// Get the list of restricted devices including the ones that the user is trained to use, with trainig date and trainer name (using db function)
-			using (var cmdSelect = new SqlCommand("SELECT Gerätename, Schulungsdatum, Ausbilder " +
-													"FROM BenutzerGeräteschulung (@Vorname, @Nachname)", conn)) {
-				cmdSelect.Parameters.AddWithValue("@Vorname", _firstName);
-				cmdSelect.Parameters.AddWithValue("@Nachname", _lastName);
-				using (var reader = cmdSelect.ExecuteReader()) {
-					if (reader.Read()) {
-						// Add the device information to the itemsToPrint dictionary
-						do {
-							string deviceName = reader["Gerätename"].ToString();
-							string trainingDate = reader["Schulungsdatum"].ToString();
-							string trainerName = reader["Ausbilder"].ToString();
-							itemsToPrint.Add($"{deviceName}_Datum", trainingDate);
-							itemsToPrint.Add($"{deviceName}_Ausbilder", trainerName);
-						} while (reader.Read());
-					}
-				}
-			}
-			ReplaceWordDocumentFields("Templates\\RegistrationFormTemplate.docx", itemsToPrint);
-		}
-
-		// Fill the fields in a Word document template with the provided values and open it for printing or saving as PDF
-		private void ReplaceWordDocumentFields(string templatePath, Dictionary<string, string> values) {
-			try {
-				if (string.IsNullOrEmpty(templatePath)) throw new ArgumentNullException(nameof(templatePath));
-				if (values == null) throw new ArgumentNullException(nameof(values));
-				if (!File.Exists(templatePath)) throw new FileNotFoundException("Template not found", templatePath);
-				// Create writable copy so template remains unchanged
-				string outputPath = @".\Templates\TempRegistrationForm.docx";
-				File.Copy(@".\Templates\RegistrationFormTemplate.docx", outputPath, overwrite: true);
-				using (var doc = new Document()) {
-					doc.LoadFromFile(outputPath);
-					// Replace simple placeholders like {{Key}} 
-					foreach (var kv in values) {
-						string placeholder = "{{" + kv.Key + "}}";
-						doc.Replace(placeholder, kv.Value ?? string.Empty, true, true);
-					}
-					doc.SaveToFile(outputPath, FileFormat.Docx);
-				}
-				// open the result in Word where it can be printed or saved as PDF
-				Process.Start(new ProcessStartInfo(outputPath) { UseShellExecute = true });
-			}
-			catch (Exception ex) {
-				MessageBox.Show($"Fehler beim Erstellen des Registrierungsformulars: {ex.Message}", "Fehler", MessageBoxButtons.OK, MessageBoxIcon.Error);
-			}
-		}
 
 		#endregion
 
@@ -465,6 +406,7 @@ namespace NuF_User_Administration {
 			cmd.ExecuteNonQuery();
 
 			FillListOfExistingUserFirstNames(); // update the dropdown lists
+			FillListOfExistingUserLastNames();
 		}
 
 		// Update an existing user's details in the database
@@ -604,6 +546,10 @@ namespace NuF_User_Administration {
 			conn.Open();
 			// Get the user's first and last name based on the tokenId
 			var (firstName, lastName) = GetUserWithTokenDetails(TokenId);
+			if (string.IsNullOrEmpty(firstName) || string.IsNullOrEmpty(lastName)) {
+				// MessageBox.Show($"Benutzer mit Token-ID '{TokenId}' nicht gefunden.", "Fehler", MessageBoxButtons.OK, MessageBoxIcon.Error);
+				return;
+			}
 			// Stop booking time on the device 'Räumlichkeit' usage
 			using (var cmdExec = new SqlCommand("EXEC GeräteNutzungBeenden @TokenId, Räumlichkeit", conn)) {
 				cmdExec.Parameters.AddWithValue("@TokenId", TokenId);
@@ -636,11 +582,79 @@ namespace NuF_User_Administration {
 						lastName = reader["Nachname"].ToString();
 					}
 					else {
-						throw new Exception($"Kein Benutzer mit TokenId {TokenId} gefunden.");
+						firstName = string.Empty;
+						lastName = string.Empty;
 					}
 				} // reader disposed/closed here
 			}
 			return (firstName, lastName);
+		}
+
+		// Print the registration form for this user
+		private void bPrint_Click(object sender, EventArgs e) {
+			if (string.IsNullOrEmpty(_firstName) || string.IsNullOrEmpty(_lastName)) return;
+
+			// Collect the personal information to fill in the Word document template
+			var itemsToPrint = new Dictionary<string, string> {
+				{ "Vorname", _firstName },
+				{ "Nachname", _lastName },
+				{ "Email", tbEmail.Text },
+				{ "Newsletter", cbNewsletter.Checked ? "Ja" : "Nein" },
+				{ "Telefon", tbTelefon.Text },
+				{ "PLZ", tbPLZ.Text },
+				{ "Startdatum", dtJoinDate.Value.ToString("dd.MM.yyyy") },
+				{ "Mitgliedschaftstyp", lbMembership.SelectedItem?.ToString() ?? "Kein Mitgliedschaft" },
+				{ "Notizen", tbNotes.Text }
+			};
+
+			// Now add all the devices that the user is allowed to use (and the ones that he is not allowed to use as well!)
+			using var conn = new SqlConnection(_connectionString);
+			conn.Open();
+			// Get the list of restricted devices including the ones that the user is trained to use, with trainig date and trainer name (using db function)
+			using (var cmdSelect = new SqlCommand("SELECT Gerätename, Schulungsdatum, Ausbilder " +
+													"FROM BenutzerGeräteschulung (@Vorname, @Nachname)", conn)) {
+				cmdSelect.Parameters.AddWithValue("@Vorname", _firstName);
+				cmdSelect.Parameters.AddWithValue("@Nachname", _lastName);
+				using (var reader = cmdSelect.ExecuteReader()) {
+					if (reader.Read()) {
+						// Add the device information to the itemsToPrint dictionary
+						do {
+							string deviceName = reader["Gerätename"].ToString();
+							string trainingDate = reader["Schulungsdatum"].ToString();
+							string trainerName = reader["Ausbilder"].ToString();
+							itemsToPrint.Add($"{deviceName}_Datum", trainingDate);
+							itemsToPrint.Add($"{deviceName}_Ausbilder", trainerName);
+						} while (reader.Read());
+					}
+				}
+			}
+			ReplaceWordDocumentFields("Templates\\RegistrationFormTemplate.docx", itemsToPrint);
+		}
+
+		// Fill the fields in a Word document template with the provided values and open it for printing or saving as PDF
+		private void ReplaceWordDocumentFields(string templatePath, Dictionary<string, string> values) {
+			try {
+				if (string.IsNullOrEmpty(templatePath)) throw new ArgumentNullException(nameof(templatePath));
+				if (values == null) throw new ArgumentNullException(nameof(values));
+				if (!File.Exists(templatePath)) throw new FileNotFoundException("Template not found", templatePath);
+				// Create writable copy so template remains unchanged
+				string outputPath = @".\Templates\TempRegistrationForm.docx";
+				File.Copy(@".\Templates\RegistrationFormTemplate.docx", outputPath, overwrite: true);
+				using (var doc = new Document()) {
+					doc.LoadFromFile(outputPath);
+					// Replace simple placeholders like {{Key}} 
+					foreach (var kv in values) {
+						string placeholder = "{{" + kv.Key + "}}";
+						doc.Replace(placeholder, kv.Value ?? string.Empty, true, true);
+					}
+					doc.SaveToFile(outputPath, FileFormat.Docx);
+				}
+				// open the result in Word where it can be printed or saved as PDF
+				Process.Start(new ProcessStartInfo(outputPath) { UseShellExecute = true });
+			}
+			catch (Exception ex) {
+				MessageBox.Show($"Fehler beim Erstellen des Registrierungsformulars: {ex.Message}", "Fehler", MessageBoxButtons.OK, MessageBoxIcon.Error);
+			}
 		}
 
 		#endregion

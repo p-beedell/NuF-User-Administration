@@ -17,6 +17,7 @@ namespace NuF_User_Administration {
 			_firstName = firstName ?? throw new ArgumentNullException(nameof(firstName));
 			_lastName = lastName ?? throw new ArgumentNullException(nameof(lastName));
 			LoadCosts();
+			gbCharges.Text = $"Offene Posten für {_firstName} {_lastName}";
 		}
 
 		// Load the open costs for the user from the database and display them in the DataGridView.
@@ -29,14 +30,16 @@ namespace NuF_User_Administration {
 			dgvItems.Columns.Add("Charge", "Kosten");
 			dgvItems.Columns["Charge"].DefaultCellStyle.Alignment = DataGridViewContentAlignment.MiddleRight;
 			dgvItems.Columns["Charge"].DefaultCellStyle.Format = "C2"; // currency
+			dgvItems.Columns.Add("Notes", "Notizen");
 			dgvItems.AutoSizeColumnsMode = DataGridViewAutoSizeColumnsMode.Fill;
+			dgvItems.AllowUserToResizeColumns = true;
 			dgvItems.AllowUserToAddRows = false;
 			dgvItems.ReadOnly = true;
 
 			decimal totalCostInCent = 0;
 			using var conn = new SqlConnection(_connectionString);
 			conn.Open();
-			using (var cmdSelect = new SqlCommand("SELECT Gerätename, Startzeit, Endzeit, Endkosten FROM Gerätenutzung " +
+			using (var cmdSelect = new SqlCommand("SELECT Gerätename, Startzeit, Endzeit, Endkosten, Notizen FROM Gerätenutzung " +
 				"WHERE Endzeit IS NOT NULL AND Endkosten IS NOT NULL AND Bezahlt IS NULL AND Vorname = @FirstName AND Nachname = @LastName", conn)) {
 				cmdSelect.Parameters.AddWithValue("@FirstName", _firstName);
 				cmdSelect.Parameters.AddWithValue("@LastName", _lastName);
@@ -45,19 +48,24 @@ namespace NuF_User_Administration {
 						// Display the open costs in a data grid view
 						while (reader.Read()) {
 							string device = reader["Gerätename"] as string ?? string.Empty;
-							object sObj = reader["Startzeit"];
-							object eObj = reader["Endzeit"];
-							object cObj = reader["Endkosten"];
 
+							object sObj = reader["Startzeit"];
 							DateTime? startDt = sObj == DBNull.Value ? (DateTime?)null : (sObj is DateTime dt ? dt : Convert.ToDateTime(sObj));
+							string startText = startDt.HasValue ? startDt.Value.ToString("HH:mm:ss") : string.Empty;
+							
+							object eObj = reader["Endzeit"];
 							DateTime? endDt = eObj == DBNull.Value ? (DateTime?)null : (eObj is DateTime dt2 ? dt2 : Convert.ToDateTime(eObj));
+							string endText = endDt.HasValue ? endDt.Value.ToString("HH:mm:ss") : string.Empty;
+							
+							object cObj = reader["Endkosten"];
 							decimal? chargeInEuro = cObj == DBNull.Value ? (decimal?)null : Convert.ToDecimal(cObj);
 
-							string startText = startDt.HasValue ? startDt.Value.ToString("HH:mm:ss") : string.Empty;
-							string endText = endDt.HasValue ? endDt.Value.ToString("HH:mm:ss") : string.Empty;
+							string notes = reader["Notizen"] as string ?? string.Empty;
 
-							dgvItems.Rows.Add(device, startText, endText, chargeInEuro);
+							dgvItems.Rows.Add(device, startText, endText, chargeInEuro, notes);
 							totalCostInCent += (decimal)(chargeInEuro ?? 0m);
+
+
 						}
 						tbTotalCost.Text = totalCostInCent.ToString("F2") + " €";
 					}
@@ -126,8 +134,8 @@ namespace NuF_User_Administration {
 						table.Rows[row + 1].Cells[0].AddParagraph().AppendText(dgvItems.Rows[row].Cells[0].Value?.ToString() ?? ""); // Device
 						table.Rows[row + 1].Cells[1].AddParagraph().AppendText(dgvItems.Rows[row].Cells[1].Value?.ToString() ?? ""); // Start
 						table.Rows[row + 1].Cells[2].AddParagraph().AppendText(dgvItems.Rows[row].Cells[2].Value?.ToString() ?? ""); // End
-						string charge = (dgvItems.Rows[row].Cells[3].Value ?? 0) + " €";
-						table.Rows[row + 1].Cells[3].AddParagraph().AppendText(charge); // Charge
+						table.Rows[row + 1].Cells[3].AddParagraph().AppendText((dgvItems.Rows[row].Cells[3].Value ?? 0) + " €"); // Charge
+						table.Rows[row + 1].Cells[4].AddParagraph().AppendText(dgvItems.Rows[row].Cells[4].Value?.ToString() ?? ""); // Notes
 					}
 					// Save the Word document
 					doc.SaveToFile(outputPath, FileFormat.Docx);
