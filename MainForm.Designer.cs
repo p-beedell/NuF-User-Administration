@@ -67,6 +67,9 @@
 			toolTip1 = new ToolTip(components);
 			bPrint = new Button();
 			bShowPayment = new Button();
+			label1 = new Label();
+			bBuyCredits = new Button();
+			tbCredits = new TextBox();
 			gbGeräte.SuspendLayout();
 			((System.ComponentModel.ISupportInitialize)pictureBox11).BeginInit();
 			((System.ComponentModel.ISupportInitialize)pictureBox10).BeginInit();
@@ -107,6 +110,7 @@
 			// tbEmail
 			// 
 			tbEmail.Location = new Point(105, 70);
+			tbEmail.MaxLength = 99;
 			tbEmail.Name = "tbEmail";
 			tbEmail.Size = new Size(331, 23);
 			tbEmail.TabIndex = 3;
@@ -151,6 +155,7 @@
 			// tbNotes
 			// 
 			tbNotes.Location = new Point(105, 170);
+			tbNotes.MaxLength = 999;
 			tbNotes.Name = "tbNotes";
 			tbNotes.Size = new Size(510, 101);
 			tbNotes.TabIndex = 9;
@@ -161,6 +166,7 @@
 			// 
 			cbFirstName.FormattingEnabled = true;
 			cbFirstName.Location = new Point(105, 12);
+			cbFirstName.MaxLength = 99;
 			cbFirstName.Name = "cbFirstName";
 			cbFirstName.Size = new Size(430, 23);
 			cbFirstName.TabIndex = 1;
@@ -172,6 +178,7 @@
 			// 
 			cbLastName.FormattingEnabled = true;
 			cbLastName.Location = new Point(105, 41);
+			cbLastName.MaxLength = 99;
 			cbLastName.Name = "cbLastName";
 			cbLastName.Size = new Size(430, 23);
 			cbLastName.TabIndex = 2;
@@ -191,6 +198,7 @@
 			// tbTelefon
 			// 
 			tbTelefon.Location = new Point(105, 99);
+			tbTelefon.MaxLength = 99;
 			tbTelefon.Name = "tbTelefon";
 			tbTelefon.Size = new Size(196, 23);
 			tbTelefon.TabIndex = 5;
@@ -289,7 +297,7 @@
 			// 
 			// pictureBox7
 			// 
-			pictureBox7.Location = new Point(90, 91);
+			pictureBox7.Location = new Point(92, 91);
 			pictureBox7.Name = "pictureBox7";
 			pictureBox7.Size = new Size(78, 66);
 			pictureBox7.SizeMode = PictureBoxSizeMode.StretchImage;
@@ -299,7 +307,7 @@
 			// 
 			// pictureBox6
 			// 
-			pictureBox6.Location = new Point(6, 91);
+			pictureBox6.Location = new Point(8, 91);
 			pictureBox6.Name = "pictureBox6";
 			pictureBox6.Size = new Size(78, 66);
 			pictureBox6.SizeMode = PictureBoxSizeMode.StretchImage;
@@ -410,7 +418,7 @@
 			bDataDirect.Location = new Point(523, 447);
 			bDataDirect.Name = "bDataDirect";
 			bDataDirect.Size = new Size(88, 29);
-			bDataDirect.TabIndex = 0;
+			bDataDirect.TabIndex = 998;
 			bDataDirect.Text = "Data direkt";
 			bDataDirect.UseVisualStyleBackColor = true;
 			bDataDirect.Click += bDataDirect_Click;
@@ -458,16 +466,49 @@
 			bShowPayment.Location = new Point(418, 447);
 			bShowPayment.Name = "bShowPayment";
 			bShowPayment.Size = new Size(99, 29);
-			bShowPayment.TabIndex = 0;
+			bShowPayment.TabIndex = 999;
 			bShowPayment.Text = "Show payment";
 			bShowPayment.UseVisualStyleBackColor = true;
 			bShowPayment.Click += bShowPayment_Click;
+			// 
+			// label1
+			// 
+			label1.AutoSize = true;
+			label1.Location = new Point(26, 454);
+			label1.Name = "label1";
+			label1.Size = new Size(75, 15);
+			label1.TabIndex = 34;
+			label1.Text = "Kreditpunkte";
+			// 
+			// bBuyCredits
+			// 
+			bBuyCredits.Location = new Point(190, 447);
+			bBuyCredits.Name = "bBuyCredits";
+			bBuyCredits.Size = new Size(162, 29);
+			bBuyCredits.TabIndex = 35;
+			bBuyCredits.Text = "Kaufkreditpunkte";
+			bBuyCredits.UseVisualStyleBackColor = true;
+			bBuyCredits.Click += bBuyCredits_Click;
+			// 
+			// tbCredits
+			// 
+			tbCredits.Enabled = false;
+			tbCredits.Font = new Font("Segoe UI", 10F);
+			tbCredits.Location = new Point(105, 449);
+			tbCredits.Name = "tbCredits";
+			tbCredits.Size = new Size(53, 25);
+			tbCredits.TabIndex = 888;
+			tbCredits.TabStop = false;
+			tbCredits.TextAlign = HorizontalAlignment.Right;
 			// 
 			// mainForm
 			// 
 			AcceptButton = bSubmit;
 			AutoScaleMode = AutoScaleMode.None;
 			ClientSize = new Size(863, 482);
+			Controls.Add(tbCredits);
+			Controls.Add(bBuyCredits);
+			Controls.Add(label1);
 			Controls.Add(bPrint);
 			Controls.Add(bShowPayment);
 			Controls.Add(groupBox1);
@@ -497,6 +538,7 @@
 			Name = "mainForm";
 			SizeGripStyle = SizeGripStyle.Hide;
 			Text = "Benutzerzugriffssteuerung und Zahlungssystem = BuZ™";
+			Load += mainForm_Load;
 			gbGeräte.ResumeLayout(false);
 			((System.ComponentModel.ISupportInitialize)pictureBox11).EndInit();
 			((System.ComponentModel.ISupportInitialize)pictureBox10).EndInit();
@@ -557,5 +599,8 @@
 		private ToolTip toolTip1;
 		private Button bShowPayment;
 		private Button bPrint;
+		private Label label1;
+		private Button bBuyCredits;
+		private TextBox tbCredits;
 	}
 }

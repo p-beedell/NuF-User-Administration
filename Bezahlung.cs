@@ -50,22 +50,28 @@ namespace NuF_User_Administration {
 							string device = reader["Gerätename"] as string ?? string.Empty;
 
 							object sObj = reader["Startzeit"];
-							DateTime? startDt = sObj == DBNull.Value ? (DateTime?)null : (sObj is DateTime dt ? dt : Convert.ToDateTime(sObj));
+							DateTime? startDt = sObj == DBNull.Value ? null : (sObj is DateTime dt ? dt : Convert.ToDateTime(sObj));
 							string startText = startDt.HasValue ? startDt.Value.ToString("HH:mm:ss") : string.Empty;
 							
 							object eObj = reader["Endzeit"];
-							DateTime? endDt = eObj == DBNull.Value ? (DateTime?)null : (eObj is DateTime dt2 ? dt2 : Convert.ToDateTime(eObj));
+							DateTime? endDt = eObj == DBNull.Value ? null : (eObj is DateTime dt2 ? dt2 : Convert.ToDateTime(eObj));
 							string endText = endDt.HasValue ? endDt.Value.ToString("HH:mm:ss") : string.Empty;
 							
 							object cObj = reader["Endkosten"];
-							decimal? chargeInEuro = cObj == DBNull.Value ? (decimal?)null : Convert.ToDecimal(cObj);
+							decimal? chargeInEuro = cObj == DBNull.Value ? null : Convert.ToDecimal(cObj);
 
 							string notes = reader["Notizen"] as string ?? string.Empty;
 
+							// Use a credit point for the hall cost, if the use has any
+							if (device.Equals("Räumlichkeit", StringComparison.InvariantCultureIgnoreCase)) {
+								if (ReduceUserCredit()) {
+									notes += $" The charge {chargeInEuro} € for using the hall is covered with a credit point.";
+									chargeInEuro = 0;
+								}
+							}
+
 							dgvItems.Rows.Add(device, startText, endText, chargeInEuro, notes);
 							totalCostInCent += (decimal)(chargeInEuro ?? 0m);
-
-
 						}
 						tbTotalCost.Text = totalCostInCent.ToString("F2") + " €";
 					}
@@ -74,6 +80,30 @@ namespace NuF_User_Administration {
 					}
 				}
 			}
+		}
+
+		// If the user has credit points, then reduce them by one and return true, else return false
+		bool ReduceUserCredit() {
+			using var conn = new SqlConnection(_connectionString);
+			conn.Open();
+			using (var cmdCheck = new SqlCommand("SELECT Kreditpunkte FROM Benutzer WHERE Vorname = @firstname AND Nachname = @lastname", conn)) {
+				cmdCheck.Parameters.AddWithValue("@FirstName", _firstName);
+				cmdCheck.Parameters.AddWithValue("@LastName", _lastName);
+				int creditPoints = (int)cmdCheck.ExecuteScalar();
+				if (creditPoints < 1) return false; // no credit, return with false
+			}
+			using (var cmdUpdateUser = new SqlCommand("UPDATE Benutzer SET Kreditpunkte = Kreditpunkte - 1 WHERE Vorname = @firstname AND Nachname = @lastname", conn)) {
+				cmdUpdateUser.Parameters.AddWithValue("@FirstName", _firstName);
+				cmdUpdateUser.Parameters.AddWithValue("@LastName", _lastName);
+				cmdUpdateUser.ExecuteNonQuery();
+			}
+			using (var cmdUpdateCosts = new SqlCommand("UPDATE Gerätenutzung SET Bezahlt = GETDATE(), Zahlungsmethode = 'Kreditpunkt' " +
+				"WHERE Endzeit IS NOT NULL AND Endkosten IS NOT NULL AND Bezahlt IS NULL AND Vorname = @firstname AND Nachname = @lastname AND Gerätename = 'Räumlichkeit'", conn)) {
+				cmdUpdateCosts.Parameters.AddWithValue("@FirstName", _firstName);
+				cmdUpdateCosts.Parameters.AddWithValue("@LastName", _lastName);
+				cmdUpdateCosts.ExecuteNonQuery();
+			}
+			return true;
 		}
 
 		// Enable the "Paid" button only when a payment method is selected

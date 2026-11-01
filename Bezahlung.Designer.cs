@@ -61,9 +61,9 @@
 			// bPaid
 			// 
 			bPaid.Enabled = false;
-			bPaid.Location = new Point(401, 315);
+			bPaid.Location = new Point(401, 301);
 			bPaid.Name = "bPaid";
-			bPaid.Size = new Size(107, 35);
+			bPaid.Size = new Size(107, 49);
 			bPaid.TabIndex = 2;
 			bPaid.Text = "Bezahlt";
 			bPaid.UseVisualStyleBackColor = true;
@@ -74,7 +74,7 @@
 			gbCharges.Controls.Add(dgvItems);
 			gbCharges.Location = new Point(12, 12);
 			gbCharges.Name = "gbCharges";
-			gbCharges.Size = new Size(383, 295);
+			gbCharges.Size = new Size(383, 283);
 			gbCharges.TabIndex = 3;
 			gbCharges.TabStop = false;
 			gbCharges.Text = "Kostenaufstellung";
@@ -92,17 +92,17 @@
 			dgvItems.ReadOnly = true;
 			dgvItems.RowHeadersVisible = false;
 			dgvItems.SelectionMode = DataGridViewSelectionMode.CellSelect;
-			dgvItems.Size = new Size(377, 273);
+			dgvItems.Size = new Size(377, 261);
 			dgvItems.TabIndex = 0;
 			// 
 			// lbPaymentMethod
 			// 
 			lbPaymentMethod.FormattingEnabled = true;
-			lbPaymentMethod.Items.AddRange(new object[] { "Bargeld", "PayPal", "Überweisung", "Abonnement", "Guthaben", "Sonstige" });
-			lbPaymentMethod.Location = new Point(90, 316);
+			lbPaymentMethod.Items.AddRange(new object[] { "Bargeld", "PayPal", "Sonstige" });
+			lbPaymentMethod.Location = new Point(90, 301);
 			lbPaymentMethod.Name = "lbPaymentMethod";
 			lbPaymentMethod.ScrollAlwaysVisible = true;
-			lbPaymentMethod.Size = new Size(302, 34);
+			lbPaymentMethod.Size = new Size(302, 49);
 			lbPaymentMethod.TabIndex = 4;
 			lbPaymentMethod.SelectedIndexChanged += lbPaymentMethod_SelectedIndexChanged;
 			// 
@@ -118,7 +118,7 @@
 			// groupBox1
 			// 
 			groupBox1.Controls.Add(tbTotalCost);
-			groupBox1.Location = new Point(402, 257);
+			groupBox1.Location = new Point(402, 246);
 			groupBox1.Name = "groupBox1";
 			groupBox1.Size = new Size(106, 49);
 			groupBox1.TabIndex = 6;

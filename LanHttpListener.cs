@@ -34,12 +34,10 @@ internal sealed class LanHttpListener : IDisposable
 	public LanHttpListener(Func<ApiRequest, Task<ApiResponse>> requestHandler, string prefix = "http://127.0.0.1:5080/") {
 		// Validate the requestHandler parameter
 		_requestHandler = requestHandler ?? throw new ArgumentNullException(nameof(requestHandler));
-
 		// Existing constructor validation and listener setup...
 		if (!Uri.TryCreate(prefix, UriKind.Absolute, out var uri) || uri.Scheme != Uri.UriSchemeHttp || !prefix.EndsWith('/')) {
 			throw new ArgumentException("The listener prefix must be an HTTP URL ending with '/'.", nameof(prefix));
 		}
-
 		_prefix = prefix;
 		_listener.Prefixes.Add(prefix);
 	}
@@ -48,7 +46,6 @@ internal sealed class LanHttpListener : IDisposable
 		if (_listenTask is not null) {
 			throw new InvalidOperationException("The listener has already been started.");
 		}
-
 		_listener.Start();
 		_listenTask = ListenAsync();
 	}
@@ -81,35 +78,28 @@ internal sealed class LanHttpListener : IDisposable
 					new { error = "Use POST /api/parse." });
 				return;
 			}
-
 			if (!context.Request.ContentType?.StartsWith("application/json", StringComparison.OrdinalIgnoreCase) == true) {
 				await WriteJsonAsync(context.Response, HttpStatusCode.UnsupportedMediaType,
 					new { error = "Content-Type must be application/json." });
 				return;
 			}
-
 			if (context.Request.ContentLength64 < 0 || context.Request.ContentLength64 > MaxRequestBytes) {
 				await WriteJsonAsync(context.Response, HttpStatusCode.RequestEntityTooLarge,
 					new { error = "Request body must be between 0 and 1048576 bytes." });
 				return;
 			}
-
 			using var reader = new StreamReader(context.Request.InputStream, Encoding.UTF8);
 			using var requestTimeout = new CancellationTokenSource(RequestReadTimeout);
 			var json = await reader
 				.ReadToEndAsync(requestTimeout.Token)
 				.ConfigureAwait(false);
-
 			if (Encoding.UTF8.GetByteCount(json) > MaxRequestBytes) {
 				await WriteJsonAsync(context.Response, HttpStatusCode.RequestEntityTooLarge,
 					new { error = "Request body exceeds the 1 MiB limit." });
 				return;
 			}
-
 			var request = JsonSerializer.Deserialize<ApiRequest>(json);
-
 			var result = await _requestHandler(request).ConfigureAwait(false);
-
 			await WriteJsonAsync(
 				context.Response,
 				result.StatusCode,
@@ -147,7 +137,6 @@ internal sealed class LanHttpListener : IDisposable
 		{
 			return;
 		}
-
 		_stop.Cancel();
 		_listener.Close();
 		_listenTask?.GetAwaiter().GetResult();

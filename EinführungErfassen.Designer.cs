@@ -104,13 +104,16 @@
 			// tbFirstName
 			// 
 			tbFirstName.Location = new Point(98, 13);
+			tbFirstName.MaxLength = 99;
 			tbFirstName.Name = "tbFirstName";
+			tbFirstName.ReadOnly = true;
 			tbFirstName.Size = new Size(262, 23);
 			tbFirstName.TabIndex = 2;
 			// 
 			// tbTrainer
 			// 
 			tbTrainer.Location = new Point(98, 107);
+			tbTrainer.MaxLength = 99;
 			tbTrainer.Name = "tbTrainer";
 			tbTrainer.Size = new Size(262, 23);
 			tbTrainer.TabIndex = 1;
@@ -119,14 +122,18 @@
 			// tbLastName
 			// 
 			tbLastName.Location = new Point(98, 44);
+			tbLastName.MaxLength = 99;
 			tbLastName.Name = "tbLastName";
+			tbLastName.ReadOnly = true;
 			tbLastName.Size = new Size(262, 23);
 			tbLastName.TabIndex = 3;
 			// 
 			// tbDevice
 			// 
 			tbDevice.Location = new Point(98, 76);
+			tbDevice.MaxLength = 99;
 			tbDevice.Name = "tbDevice";
+			tbDevice.ReadOnly = true;
 			tbDevice.Size = new Size(262, 23);
 			tbDevice.TabIndex = 4;
 			// 

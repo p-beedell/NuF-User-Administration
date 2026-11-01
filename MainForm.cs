@@ -44,14 +44,11 @@ namespace NuF_User_Administration {
 					HttpStatusCode.ServiceUnavailable,
 					new { error = "The form is not available." }));
 			}
-
 			if (!InvokeRequired) {
 				return Task.FromResult(HandleApiRequestOnUiThread(request));
 			}
-
 			var completion = new TaskCompletionSource<ApiResponse>(
 				TaskCreationOptions.RunContinuationsAsynchronously);
-
 			BeginInvoke(new Action(() => {
 				try {
 					var result = HandleApiRequestOnUiThread(request);
@@ -61,7 +58,6 @@ namespace NuF_User_Administration {
 					completion.SetException(ex);
 				}
 			}));
-
 			return completion.Task;
 		}
 
@@ -72,16 +68,13 @@ namespace NuF_User_Administration {
 					HttpStatusCode.BadRequest,
 					new { error = "Token-ID and Gerät are required." });
 			}
-
 			switch (request.Action) {
 				case "Zugangsanfrage":
 					ApiResponse response = HandleAccessRequest(request);
 					return response;
-
 				case "Zugangsbeendigung":
 					ApiResponse terminationResponse = HandleAccessTermination(request);
 					return terminationResponse;
-
 				default:
 					return new ApiResponse(
 						HttpStatusCode.BadRequest,
@@ -103,14 +96,13 @@ namespace NuF_User_Administration {
 						Nachname = _lastName,
 					});
 			}
-
 			// If the device is "Räumlichkeit", we need to perform a check-in for the user and log the start time in the database
 			if (request.Device == "Räumlichkeit") {
 				AssignTokenToUser(request.TokenId);
 				lbUsersWithTokens.Items.Add($"{_firstName} {_lastName}"); // Add the user to the list if not already present (check-in)
 			}
 			else { // For other devices, we just log the start time of the device usage in the database
-				// First check that this token ID is associated with a user
+				   // First check that this token ID is associated with a user
 				(var firstName, var lastName) = GetUserWithTokenDetails(request.TokenId); // this will get the firstName and lastName of the user with the tokenId
 				if (string.IsNullOrEmpty(firstName) || string.IsNullOrEmpty(lastName)) {
 					return new ApiResponse(
@@ -170,7 +162,10 @@ namespace NuF_User_Administration {
 				}
 			}
 			else { // on leaving the hall...
-				ReleaseTokenAndEndSession(request.TokenId);
+				   // Update the list of users that been assigned tokens
+				lbUsersWithTokens.Items.Remove($"{firstName} {lastName}");
+				// Start background processing
+				_ = Task.Run(() => ReleaseTokenAndEndSession(request.TokenId));
 			}
 			// end the http session
 			return new ApiResponse(
@@ -187,7 +182,6 @@ namespace NuF_User_Administration {
 			_listener.Dispose();
 			base.OnFormClosed(e);
 		}
-
 		#endregion
 
 		#region Form Load and Initialization Logic
@@ -201,15 +195,13 @@ namespace NuF_User_Administration {
 				FillListOfMembershipTypes(); // Fill the ListBox with membership types	
 
 				LoadImagesForDevices(); // Load images for devices
-
-				// Call this when initializing/loading picture boxes (e.g., in LoadImagesForDevices)
+										// Call this when initializing/loading picture boxes (e.g., in LoadImagesForDevices)
 				foreach (PictureBox pbDevice in gbGeräte.Controls.OfType<PictureBox>()) {
 					// avoid double-subscription
 					pbDevice.Click -= PictureBox_Click;
 					pbDevice.Click += PictureBox_Click;
 					pbDevice.Cursor = Cursors.Hand;
 				}
-
 			}
 			catch (Exception ex) {
 				MessageBox.Show($"Error loading tables: {ex.Message}", "Error", MessageBoxButtons.OK, MessageBoxIcon.Error);
@@ -317,8 +309,6 @@ namespace NuF_User_Administration {
 				MessageBox.Show("Bitte geben Sie eine gültige E-Mail-Adresse ein.", "Ungültige E-Mail", MessageBoxButtons.OK, MessageBoxIcon.Warning);
 			}
 		}
-
-
 		#endregion
 
 		#region User Management Logic
@@ -364,7 +354,7 @@ namespace NuF_User_Administration {
 		private void GetUserDetails() {
 			using var conn = new SqlConnection(_connectionString);
 			conn.Open();
-			using var cmd = new SqlCommand("SELECT Vorname, Nachname, Email, Telefon, PLZ, Startdatum, Mitgliedschaftstyp, Notizen " +
+			using var cmd = new SqlCommand("SELECT Vorname, Nachname, Email, Telefon, PLZ, Startdatum, Mitgliedschaftstyp, Notizen, Kreditpunkte " +
 				"FROM Benutzer WHERE Vorname = @Vorname AND Nachname = @Nachname", conn);
 			cmd.Parameters.Add(new SqlParameter("@Vorname", SqlDbType.NVarChar, 256) { Value = _firstName });
 			cmd.Parameters.Add(new SqlParameter("@Nachname", SqlDbType.NVarChar, 256) { Value = _lastName });
@@ -377,6 +367,7 @@ namespace NuF_User_Administration {
 				dtJoinDate.Value = Convert.ToDateTime(userDetails["Startdatum"]);
 				lbMembership.SelectedItem = userDetails["Mitgliedschaftstyp"].ToString();
 				tbNotes.Text = userDetails["Notizen"].ToString();
+				tbCredits.Text = userDetails["Kreditpunkte"].ToString();
 			}
 			else {
 				MessageBox.Show($"Benutzer '{_firstName} {_lastName}' nicht gefunden.", "Fehler", MessageBoxButtons.OK, MessageBoxIcon.Error);
@@ -413,8 +404,8 @@ namespace NuF_User_Administration {
 		private void UpdateExistingUser() {
 			using var conn = new SqlConnection(_connectionString);
 			conn.Open();
-			using var cmd = new SqlCommand("UPDATE Benutzer SET Vorname = @Vorname, Nachname = @Nachname, Email = @Email, Telefon = @Telefon, PLZ = @PLZ, " +
-				"Startdatum = @Startdatum, Mitgliedschaftstyp = @Mitgliedschaftstyp, Notizen = @Notizen WHERE Vorname = @Vorname AND Nachname = @Nachname", conn);
+			using var cmd = new SqlCommand("UPDATE Benutzer SET Email = @Email, Telefon = @Telefon, PLZ = @PLZ, Startdatum = @Startdatum, Mitgliedschaftstyp = @Mitgliedschaftstyp, Notizen = @Notizen " +
+				"WHERE Vorname = @Vorname AND Nachname = @Nachname", conn);
 			cmd.Parameters.Add(new SqlParameter("@Vorname", SqlDbType.NVarChar, 256) { Value = _firstName });
 			cmd.Parameters.Add(new SqlParameter("@Nachname", SqlDbType.NVarChar, 256) { Value = _lastName });
 			cmd.Parameters.Add(new SqlParameter("@Email", SqlDbType.NVarChar, 256) { Value = string.IsNullOrWhiteSpace(tbEmail.Text) ? "k.A." : tbEmail.Text.Trim() });
@@ -560,12 +551,12 @@ namespace NuF_User_Administration {
 				cmdExec.Parameters.AddWithValue("@TokenId", TokenId);
 				cmdExec.ExecuteNonQuery();
 			}
-			// Update the list of users that been assigned tokens
-			lbUsersWithTokens.Items.Remove($"{firstName} {lastName}");
 			//Show the payment form for this user
-			using (var dlg = new Bezahlung(_connectionString, firstName, lastName)) {
-				dlg.ShowDialog(this); // modal, this is owner
-			}
+			BeginInvoke(() => {
+				using (var dlg = new Bezahlung(_connectionString, firstName, lastName)) {
+					dlg.ShowDialog(this); // modal, this is owner
+				}
+			});
 		}
 
 		// Get the first and last name of the user associated with a given tokenId from the database
@@ -656,9 +647,7 @@ namespace NuF_User_Administration {
 				MessageBox.Show($"Fehler beim Erstellen des Registrierungsformulars: {ex.Message}", "Fehler", MessageBoxButtons.OK, MessageBoxIcon.Error);
 			}
 		}
-
 		#endregion
-
 
 		#region short-cut buttons - these may need to be removed in the future, but for now they are useful for testing and debugging
 		// Show the payment form for the currently selected user
@@ -677,5 +666,19 @@ namespace NuF_User_Administration {
 			}
 		}
 		#endregion
+
+		private void mainForm_Load(object sender, EventArgs e) {
+
+		}
+
+		private void bBuyCredits_Click(object sender, EventArgs e) {
+			if (string.IsNullOrEmpty(_firstName) || string.IsNullOrEmpty(_lastName)) return;
+			//Show the payment form for this user
+			using (var dlg = new AddCostItem(_connectionString, _firstName, _lastName)) {
+				dlg.SetupFixedCostItem("Kaufkreditpunkte", "10 test credits", "50,00");
+				dlg.ShowDialog(this); // modal, this is the owner
+			}
+			GetUserDetails(); // refresh the form to show the adjusted credits
+		}
 	}
 }

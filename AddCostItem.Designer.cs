@@ -45,6 +45,7 @@
 			// rtbDescription
 			// 
 			rtbDescription.Location = new Point(12, 27);
+			rtbDescription.MaxLength = 999;
 			rtbDescription.Name = "rtbDescription";
 			rtbDescription.Size = new Size(499, 126);
 			rtbDescription.TabIndex = 1;
@@ -75,6 +76,7 @@
 			nudCost.Font = new Font("Segoe UI", 12F, FontStyle.Regular, GraphicsUnit.Point, 0);
 			nudCost.Increment = new decimal(new int[] { 1, 0, 0, 131072 });
 			nudCost.Location = new Point(82, 165);
+			nudCost.Maximum = new decimal(new int[] { 999, 0, 0, 0 });
 			nudCost.Name = "nudCost";
 			nudCost.Size = new Size(88, 29);
 			nudCost.TabIndex = 6;
