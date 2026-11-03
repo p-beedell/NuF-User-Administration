@@ -5,6 +5,7 @@ using System.Text.Json.Serialization;
 
 namespace NuF_User_Administration;
 
+// Represents an API request with action, device, and token ID properties
 internal sealed class ApiRequest {
 	[JsonPropertyName("Aktion")]
 	public string? Action { get; set; }
@@ -16,21 +17,23 @@ internal sealed class ApiRequest {
 	public string? TokenId { get; set; }
 }
 
+// Represents an API response with a status code and a body
 internal sealed record ApiResponse(
 	HttpStatusCode StatusCode,
 	object Body);
 
+// LanHttpListener class that listens for HTTP requests on a specified prefix and handles them using a provided request handler
 internal sealed class LanHttpListener : IDisposable
 {
 	private const int MaxRequestBytes = 1024 * 1024;
 	private static readonly TimeSpan RequestReadTimeout = TimeSpan.FromSeconds(10);
 	private readonly HttpListener _listener = new();
 	private readonly CancellationTokenSource _stop = new();
-	private readonly string _prefix;
 	private Task? _listenTask;
 
 	private readonly Func<ApiRequest, Task<ApiResponse>> _requestHandler;
 
+	// Constructor for the LanHttpListener class, initializes the listener with a request handler and an optional prefix
 	public LanHttpListener(Func<ApiRequest, Task<ApiResponse>> requestHandler, string prefix = "http://127.0.0.1:5080/") {
 		// Validate the requestHandler parameter
 		_requestHandler = requestHandler ?? throw new ArgumentNullException(nameof(requestHandler));
@@ -38,10 +41,10 @@ internal sealed class LanHttpListener : IDisposable
 		if (!Uri.TryCreate(prefix, UriKind.Absolute, out var uri) || uri.Scheme != Uri.UriSchemeHttp || !prefix.EndsWith('/')) {
 			throw new ArgumentException("The listener prefix must be an HTTP URL ending with '/'.", nameof(prefix));
 		}
-		_prefix = prefix;
 		_listener.Prefixes.Add(prefix);
 	}
 
+	// Start the listener and begin processing incoming requests
 	public void Start() {
 		if (_listenTask is not null) {
 			throw new InvalidOperationException("The listener has already been started.");
@@ -50,6 +53,7 @@ internal sealed class LanHttpListener : IDisposable
 		_listenTask = ListenAsync();
 	}
 
+	// Stop the listener and wait for the listening task to complete
 	private async Task ListenAsync() {
 		try {
 			while (!_stop.IsCancellationRequested) {
@@ -71,6 +75,7 @@ internal sealed class LanHttpListener : IDisposable
 		}
 	}
 
+	// Handle an incoming HTTP request
 	private async Task HandleRequestAsync(HttpListenerContext context) {
 		try {
 			if (context.Request.HttpMethod != "POST" || context.Request.Url?.AbsolutePath != "/api/parse") {
@@ -122,6 +127,7 @@ internal sealed class LanHttpListener : IDisposable
 		}
 	}
 
+	// Helper method to write a JSON response
 	private static async Task WriteJsonAsync(HttpListenerResponse response, HttpStatusCode statusCode, object value)
 	{
 		var payload = JsonSerializer.SerializeToUtf8Bytes(value);
@@ -131,6 +137,7 @@ internal sealed class LanHttpListener : IDisposable
 		await response.OutputStream.WriteAsync(payload).ConfigureAwait(false);
 	}
 
+	// Dispose method to clean up resources
 	public void Dispose()
 	{
 		if (_stop.IsCancellationRequested)

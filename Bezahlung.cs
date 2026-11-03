@@ -1,6 +1,7 @@
 ﻿using Microsoft.Data.SqlClient;
 using Spire.Doc;
 using Spire.Doc.Documents;
+using System.Data;
 using System.Diagnostics;
 
 namespace NuF_User_Administration {
@@ -10,14 +11,19 @@ namespace NuF_User_Administration {
 		private readonly string _lastName;
 
 		// Constructor for the Bezahlung form, which takes a connection string, first name, and last name as parameters.
-		public Bezahlung(string connectionString, string firstName, string lastName) {
+		public Bezahlung (string connectionString, string firstName, string lastName) {
 			InitializeComponent();
-
-			_connectionString = connectionString ?? throw new ArgumentNullException(nameof(connectionString));
-			_firstName = firstName ?? throw new ArgumentNullException(nameof(firstName));
-			_lastName = lastName ?? throw new ArgumentNullException(nameof(lastName));
-			LoadCosts();
-			gbCharges.Text = $"Offene Posten für {_firstName} {_lastName}";
+			try {
+				_connectionString = connectionString ?? throw new ArgumentNullException(nameof(connectionString));
+				_firstName = firstName ?? throw new ArgumentNullException(nameof(firstName));
+				_lastName = lastName ?? throw new ArgumentNullException(nameof(lastName));
+				LoadCosts();
+				gbCharges.Text = $"Offene Posten für {_firstName} {_lastName}";
+			}
+			catch (Exception ex) {
+				MessageBox.Show($"Fehler beim Initialisieren des Bezahlungsformulars: {ex.Message}", "Error", MessageBoxButtons.OK, MessageBoxIcon.Error);
+				this.Close();
+			}	
 		}
 
 		// Load the open costs for the user from the database and display them in the DataGridView.
@@ -65,7 +71,7 @@ namespace NuF_User_Administration {
 							// Use a credit point for the hall cost, if the use has any
 							if (device.Equals("Räumlichkeit", StringComparison.InvariantCultureIgnoreCase)) {
 								if (ReduceUserCredit()) {
-									notes += $" The charge {chargeInEuro} € for using the hall is covered with a credit point.";
+									notes += $"Die Gebühr in Höhe von {chargeInEuro} € für die Nutzung des Saals wird durch einen Guthabenpunkt abgedeckt.";
 									chargeInEuro = 0;
 								}
 							}
@@ -84,26 +90,32 @@ namespace NuF_User_Administration {
 
 		// If the user has credit points, then reduce them by one and return true, else return false
 		bool ReduceUserCredit() {
-			using var conn = new SqlConnection(_connectionString);
-			conn.Open();
-			using (var cmdCheck = new SqlCommand("SELECT Kreditpunkte FROM Benutzer WHERE Vorname = @firstname AND Nachname = @lastname", conn)) {
-				cmdCheck.Parameters.AddWithValue("@FirstName", _firstName);
-				cmdCheck.Parameters.AddWithValue("@LastName", _lastName);
-				int creditPoints = (int)cmdCheck.ExecuteScalar();
-				if (creditPoints < 1) return false; // no credit, return with false
+			try {
+				using var conn = new SqlConnection(_connectionString);
+				conn.Open();
+				using (var cmdCheck = new SqlCommand("SELECT Kreditpunkte FROM Benutzer WHERE Vorname = @firstname AND Nachname = @lastname", conn)) {
+					cmdCheck.Parameters.Add(new SqlParameter("@FirstName", SqlDbType.NVarChar, 100) { Value = _firstName });
+					cmdCheck.Parameters.Add(new SqlParameter("@LastName", SqlDbType.NVarChar, 100) { Value = _lastName });
+					int creditPoints = (int)cmdCheck.ExecuteScalar();
+					if (creditPoints < 1) return false; // no credit, return with false
+				}
+				using (var cmdUpdateUser = new SqlCommand("UPDATE Benutzer SET Kreditpunkte = Kreditpunkte - 1 WHERE Vorname = @firstname AND Nachname = @lastname", conn)) {
+					cmdUpdateUser.Parameters.Add(new SqlParameter("@FirstName", SqlDbType.NVarChar, 100) { Value = _firstName });
+					cmdUpdateUser.Parameters.Add(new SqlParameter("@LastName", SqlDbType.NVarChar, 100) { Value = _lastName });
+					cmdUpdateUser.ExecuteNonQuery();
+				}
+				using (var cmdUpdateCosts = new SqlCommand("UPDATE Gerätenutzung SET Bezahlt = GETDATE(), Zahlungsmethode = 'Kreditpunkt' " +
+					"WHERE Endzeit IS NOT NULL AND Endkosten IS NOT NULL AND Bezahlt IS NULL AND Vorname = @firstname AND Nachname = @lastname AND Gerätename = 'Räumlichkeit'", conn)) {
+					cmdUpdateCosts.Parameters.Add(new SqlParameter("@FirstName", SqlDbType.NVarChar, 100) { Value = _firstName });
+					cmdUpdateCosts.Parameters.Add(new SqlParameter("@LastName", SqlDbType.NVarChar, 100) { Value = _lastName });
+					cmdUpdateCosts.ExecuteNonQuery();
+				}
+				return true;
 			}
-			using (var cmdUpdateUser = new SqlCommand("UPDATE Benutzer SET Kreditpunkte = Kreditpunkte - 1 WHERE Vorname = @firstname AND Nachname = @lastname", conn)) {
-				cmdUpdateUser.Parameters.AddWithValue("@FirstName", _firstName);
-				cmdUpdateUser.Parameters.AddWithValue("@LastName", _lastName);
-				cmdUpdateUser.ExecuteNonQuery();
+			catch (Exception ex) {
+				MessageBox.Show($"Fehler bei der Verringerung des Nutzerguthabens: {ex.Message}", "Error", MessageBoxButtons.OK, MessageBoxIcon.Error);
+				return false;
 			}
-			using (var cmdUpdateCosts = new SqlCommand("UPDATE Gerätenutzung SET Bezahlt = GETDATE(), Zahlungsmethode = 'Kreditpunkt' " +
-				"WHERE Endzeit IS NOT NULL AND Endkosten IS NOT NULL AND Bezahlt IS NULL AND Vorname = @firstname AND Nachname = @lastname AND Gerätename = 'Räumlichkeit'", conn)) {
-				cmdUpdateCosts.Parameters.AddWithValue("@FirstName", _firstName);
-				cmdUpdateCosts.Parameters.AddWithValue("@LastName", _lastName);
-				cmdUpdateCosts.ExecuteNonQuery();
-			}
-			return true;
 		}
 
 		// Enable the "Paid" button only when a payment method is selected
@@ -119,21 +131,26 @@ namespace NuF_User_Administration {
 
 		// Update all the open costs for the user to mark them as paid
 		private void CloseOpenCosts() {
-			using var conn = new SqlConnection(_connectionString);
-			conn.Open();
-			using (var cmdUpdate = new SqlCommand("UPDATE Gerätenutzung SET Bezahlt = GETDATE(), Zahlungsmethode = @PaymentMethod " +
-				"WHERE Endzeit IS NOT NULL AND Endkosten IS NOT NULL AND Bezahlt IS NULL AND Vorname = @FirstName AND Nachname = @LastName", conn)) {
-				cmdUpdate.Parameters.AddWithValue("@FirstName", _firstName);
-				cmdUpdate.Parameters.AddWithValue("@LastName", _lastName);
-				cmdUpdate.Parameters.AddWithValue("@PaymentMethod", lbPaymentMethod.SelectedItem?.ToString() ?? string.Empty);
-				int rowsAffected = cmdUpdate.ExecuteNonQuery();
-				if (rowsAffected > 0) {
-					MessageBox.Show($"Alle offenen Posten für Benutzer {_firstName} {_lastName} wurden als bezahlt markiert.", "Bezahlung erfolgreich", MessageBoxButtons.OK, MessageBoxIcon.Information);
+			try {
+				using var conn = new SqlConnection(_connectionString);
+				conn.Open();
+				using (var cmdUpdate = new SqlCommand("UPDATE Gerätenutzung SET Bezahlt = GETDATE(), Zahlungsmethode = @PaymentMethod " +
+					"WHERE Endzeit IS NOT NULL AND Endkosten IS NOT NULL AND Bezahlt IS NULL AND Vorname = @FirstName AND Nachname = @LastName", conn)) {
+					cmdUpdate.Parameters.Add(new SqlParameter("@FirstName", SqlDbType.NVarChar, 100) { Value = _firstName });
+					cmdUpdate.Parameters.Add(new SqlParameter("@LastName", SqlDbType.NVarChar, 100) { Value = _lastName });
+					cmdUpdate.Parameters.Add(new SqlParameter("@PaymentMethod", SqlDbType.NVarChar, 100) { Value = lbPaymentMethod.SelectedItem?.ToString() ?? string.Empty });
+					int rowsAffected = cmdUpdate.ExecuteNonQuery();
+					if (rowsAffected > 0) {
+						MessageBox.Show($"Alle offenen Posten für Benutzer {_firstName} {_lastName} wurden als bezahlt markiert.", "Bezahlung erfolgreich", MessageBoxButtons.OK, MessageBoxIcon.Information);
+					}
+					else {
+						MessageBox.Show($"Keine offenen Posten für Benutzer {_firstName} {_lastName} gefunden.", "Keine offenen Posten", MessageBoxButtons.OK, MessageBoxIcon.Information);
+					}
+					this.Close();
 				}
-				else {
-					MessageBox.Show($"Keine offenen Posten für Benutzer {_firstName} {_lastName} gefunden.", "Keine offenen Posten", MessageBoxButtons.OK, MessageBoxIcon.Information);
-				}
-				this.Close();
+			}
+			catch (Exception ex) {
+				MessageBox.Show($"Fehler beim Abschließen offener Kosten: {ex.Message}", "Error", MessageBoxButtons.OK, MessageBoxIcon.Error);
 			}
 		}
 

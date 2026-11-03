@@ -6,7 +6,7 @@ using System.Net;
 using System.Net.Mail;
 
 namespace NuF_User_Administration {
-	public partial class mainForm : Form {
+	public partial class MainForm : Form {
 
 		// Default connection string using LocalDB
 		private readonly string _connectionString = "Data Source=PUDDLESPOWER\\SQLEXPRESS;User ID=Admin;Password=Admin;Connect Timeout=30;Encrypt=False;Trust Server Certificate=True;Application Intent=ReadWrite;Command Timeout=30";
@@ -18,7 +18,7 @@ namespace NuF_User_Administration {
 		// HTTP listener for LAN communication
 		private readonly LanHttpListener _listener;
 		// Constructor for the form, initializes components and sets up the Load event handler
-		public mainForm() {
+		public MainForm() {
 			InitializeComponent();
 
 			this.Load += Form1_Load; // Load table list after initialization
@@ -99,7 +99,7 @@ namespace NuF_User_Administration {
 			// If the device is "Räumlichkeit", we need to perform a check-in for the user and log the start time in the database
 			if (request.Device == "Räumlichkeit") {
 				AssignTokenToUser(request.TokenId);
-				lbUsersWithTokens.Items.Add($"{_firstName} {_lastName}"); // Add the user to the list if not already present (check-in)
+				AddUserWithTokenToList(_firstName, _lastName);
 			}
 			else { // For other devices, we just log the start time of the device usage in the database
 				   // First check that this token ID is associated with a user
@@ -117,14 +117,7 @@ namespace NuF_User_Administration {
 					cmd.Parameters.AddWithValue("@Device", request.Device);
 					cmd.ExecuteNonQuery();
 				}
-				// Update the list of users that been assigned tokens with active device usage
-				var userName = $"{_firstName} {_lastName}".Trim();
-				for (var index = 0; index < lbUsersWithTokens.Items.Count; index++) {
-					var entry = lbUsersWithTokens.Items[index]?.ToString();
-					if (string.Equals(entry, userName, StringComparison.OrdinalIgnoreCase)) {
-						lbUsersWithTokens.Items[index] = $"{userName} - {request.Device}";
-					}
-				}
+				ReplaceUserWithDeviceUsage(_firstName, _lastName, request.Device);
 			}
 			// request is positively processed, send positive response back to the requestor (access device)
 			return new ApiResponse(
@@ -152,18 +145,10 @@ namespace NuF_User_Administration {
 					cmd.Parameters.AddWithValue("@Device", request.Device);
 					cmd.ExecuteNonQuery();
 				}
-				// Update the list of users that been assigned tokens - remove this device usage
-				var itemToRevise = $"{firstName} {lastName} - {request.Device}";
-				for (var index = 0; index < lbUsersWithTokens.Items.Count; index++) {
-					var entry = lbUsersWithTokens.Items[index]?.ToString();
-					if (string.Equals(entry, itemToRevise, StringComparison.OrdinalIgnoreCase)) {
-						lbUsersWithTokens.Items[index] = $"{firstName} {lastName}";
-					}
-				}
+				ReplaceDeviceUsageWithUser(firstName, lastName, request.Device);
 			}
 			else { // on leaving the hall...
-				   // Update the list of users that been assigned tokens
-				lbUsersWithTokens.Items.Remove($"{firstName} {lastName}");
+				RemoveUserFromTokenList(firstName, lastName);
 				// Start background processing
 				_ = Task.Run(() => ReleaseTokenAndEndSession(request.TokenId));
 			}
@@ -175,6 +160,38 @@ namespace NuF_User_Administration {
 					Vorname = firstName,
 					Nachname = lastName
 				});
+		}
+
+		private void AddUserWithTokenToList(string firstName, string lastName) {
+			lbUsersWithTokens.Items.Add($"{firstName} {lastName}");
+		}
+
+		private void ReplaceUserWithDeviceUsage(string firstName, string lastName, string deviceName) {
+			var userName = $"{firstName} {lastName}".Trim();
+			var itemWithDevice = $"{userName} - {deviceName}";
+
+			for (var index = 0; index < lbUsersWithTokens.Items.Count; index++) {
+				var entry = lbUsersWithTokens.Items[index]?.ToString();
+				if (string.Equals(entry, userName, StringComparison.OrdinalIgnoreCase)) {
+					lbUsersWithTokens.Items[index] = itemWithDevice;
+				}
+			}
+		}
+
+		private void ReplaceDeviceUsageWithUser(string firstName, string lastName, string deviceName) {
+			var userName = $"{firstName} {lastName}".Trim();
+			var itemWithDevice = $"{userName} - {deviceName}";
+
+			for (var index = 0; index < lbUsersWithTokens.Items.Count; index++) {
+				var entry = lbUsersWithTokens.Items[index]?.ToString();
+				if (string.Equals(entry, itemWithDevice, StringComparison.OrdinalIgnoreCase)) {
+					lbUsersWithTokens.Items[index] = userName;
+				}
+			}
+		}
+
+		private void RemoveUserFromTokenList(string firstName, string lastName) {
+			lbUsersWithTokens.Items.Remove($"{firstName} {lastName}");
 		}
 
 		// Dispose of the HTTP listener when the form is closed
@@ -341,8 +358,8 @@ namespace NuF_User_Administration {
 			using var conn = new SqlConnection(_connectionString);
 			conn.Open();
 			using var cmd = new SqlCommand("SELECT COUNT(*) FROM Benutzer WHERE Vorname = @FirstName AND Nachname = @LastName", conn);
-			cmd.Parameters.Add(new SqlParameter("@FirstName", SqlDbType.NVarChar, 256) { Value = _firstName });
-			cmd.Parameters.Add(new SqlParameter("@LastName", SqlDbType.NVarChar, 256) { Value = _lastName });
+			cmd.Parameters.Add(new SqlParameter("@FirstName", SqlDbType.NVarChar, 100) { Value = _firstName });
+			cmd.Parameters.Add(new SqlParameter("@LastName", SqlDbType.NVarChar, 100) { Value = _lastName });
 			var userCount = cmd.ExecuteScalar();
 			if (userCount == null || userCount == DBNull.Value || Convert.ToInt32(userCount) == 0) {
 				return false;
@@ -455,14 +472,14 @@ namespace NuF_User_Administration {
 				var deviceName = pbDevice.Tag?.ToString();
 				if (!string.IsNullOrEmpty(deviceName)) {
 					if (action == "Clear") {
-						pbDevice.BackColor = System.Drawing.Color.White;
+						pbDevice.BackColor = Color.White;
 					}
 					else {  // action == "Update"
 						if (IsTheUserAllowedToUseTheDevice(deviceName)) {
-							pbDevice.BackColor = System.Drawing.Color.Green;
+							pbDevice.BackColor = Color.Green;
 						}
 						else {
-							pbDevice.BackColor = System.Drawing.Color.Red;
+							pbDevice.BackColor = Color.Red;
 						}
 					}
 				}
@@ -493,6 +510,8 @@ namespace NuF_User_Administration {
 
 			// check if a user is currently selected
 			if (string.IsNullOrEmpty(_firstName) || string.IsNullOrEmpty(_lastName)) return;
+			// check if the user exists in the database
+			if (!UserExists()) return;
 			// check if the user is already allowed to use the device
 			if (IsTheUserAllowedToUseTheDevice(deviceName)) return;
 
@@ -551,8 +570,12 @@ namespace NuF_User_Administration {
 				cmdExec.Parameters.AddWithValue("@TokenId", TokenId);
 				cmdExec.ExecuteNonQuery();
 			}
-			//Show the payment form for this user
+			// All WinForms controls must be accessed on the UI thread. This method
+			// is started with Task.Run, so marshal the list update and dialog.
 			BeginInvoke(() => {
+				lbUsersWithTokens.Items.Remove($"{firstName} {lastName}");
+
+				// Show the payment form for this user.
 				using (var dlg = new Bezahlung(_connectionString, firstName, lastName)) {
 					dlg.ShowDialog(this); // modal, this is owner
 				}
@@ -583,7 +606,7 @@ namespace NuF_User_Administration {
 
 		// Print the registration form for this user
 		private void bPrint_Click(object sender, EventArgs e) {
-			if (string.IsNullOrEmpty(_firstName) || string.IsNullOrEmpty(_lastName)) return;
+			if (string.IsNullOrEmpty(_firstName) || string.IsNullOrEmpty(_lastName) || !UserExists()) return;
 
 			// Collect the personal information to fill in the Word document template
 			var itemsToPrint = new Dictionary<string, string> {
@@ -647,12 +670,25 @@ namespace NuF_User_Administration {
 				MessageBox.Show($"Fehler beim Erstellen des Registrierungsformulars: {ex.Message}", "Fehler", MessageBoxButtons.OK, MessageBoxIcon.Error);
 			}
 		}
+
+		// Event handler for the "Buy Credits" button click event, opens a form to allow the user to purchase credits
+		private void bBuyCredits_Click(object sender, EventArgs e) {
+			if (string.IsNullOrEmpty(_firstName) || string.IsNullOrEmpty(_lastName) || !UserExists()) return;
+			//Show the payment form for this user
+			using (var dlg = new AddCostItem(_connectionString, _firstName, _lastName)) {
+				dlg.SetupFixedCostItem("Kaufkreditpunkte", "10 test credits", "50,00");
+				dlg.ShowDialog(this); // modal, this is the owner
+			}
+			GetUserDetails(); // refresh the form to show the adjusted credits
+		}
+
+
 		#endregion
 
 		#region short-cut buttons - these may need to be removed in the future, but for now they are useful for testing and debugging
 		// Show the payment form for the currently selected user
 		private void bShowPayment_Click(object sender, EventArgs e) {
-			if (string.IsNullOrEmpty(_firstName) || string.IsNullOrEmpty(_lastName)) return;
+			if (string.IsNullOrEmpty(_firstName) || string.IsNullOrEmpty(_lastName) || !UserExists()) return;
 			//Show the payment form for this user
 			using (var dlg = new Bezahlung(_connectionString, _firstName, _lastName)) {
 				dlg.ShowDialog(this); // modal, this is owner
@@ -665,20 +701,14 @@ namespace NuF_User_Administration {
 				dlg.ShowDialog(this); // modal, this is owner
 			}
 		}
+
 		#endregion
 
-		private void mainForm_Load(object sender, EventArgs e) {
+		private void MainForm_HelpButtonClicked(object sender, System.ComponentModel.CancelEventArgs e) {
+			// open the User Guide in Word where it can be printed or saved as PDF
+			string outputPath = @".\Templates\UserGuide.docx";
+			Process.Start(new ProcessStartInfo(outputPath) { UseShellExecute = true });
 
-		}
-
-		private void bBuyCredits_Click(object sender, EventArgs e) {
-			if (string.IsNullOrEmpty(_firstName) || string.IsNullOrEmpty(_lastName)) return;
-			//Show the payment form for this user
-			using (var dlg = new AddCostItem(_connectionString, _firstName, _lastName)) {
-				dlg.SetupFixedCostItem("Kaufkreditpunkte", "10 test credits", "50,00");
-				dlg.ShowDialog(this); // modal, this is the owner
-			}
-			GetUserDetails(); // refresh the form to show the adjusted credits
 		}
 	}
 }

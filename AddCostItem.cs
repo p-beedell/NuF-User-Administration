@@ -1,16 +1,15 @@
 ﻿using Microsoft.Data.SqlClient;
 using System.Data;
 using System.Globalization;
-using static System.Windows.Forms.VisualStyles.VisualStyleElement.StartPanel;
 
 namespace NuF_User_Administration {
 	public partial class AddCostItem : Form {
 		private readonly string _connectionString;
 		private readonly string _firstName;
 		private readonly string _lastName;
-
 		private string _action = string.Empty;
 
+		// Constructor for the AddCostItem form, which initializes the form and sets the connection string, first name, and last name.
 		public AddCostItem(string connectionString, string firstName, string lastName) {
 			InitializeComponent();
 
@@ -28,7 +27,7 @@ namespace NuF_User_Administration {
 
 		// When the user clicks the bClose button, validate the input and update the database with the payment information.
 		private void bClose_Click(object sender, EventArgs e) {
-			if (string.IsNullOrWhiteSpace(rtbDescription.Text)){
+			if (string.IsNullOrWhiteSpace(rtbDescription.Text)) {
 				MessageBox.Show("Bitte geben Sie eine Beschreibung und einen Wert ein.", "Fehler", MessageBoxButtons.OK, MessageBoxIcon.Error);
 				return;
 			}
@@ -38,30 +37,34 @@ namespace NuF_User_Administration {
 			}
 
 			// Insert the new cost item into the database
-			using var conn = new SqlConnection(_connectionString);
-			conn.Open();
-			using (var cmdInsert = new SqlCommand("INSERT INTO Gerätenutzung (Vorname, Nachname, Gerätename, Endkosten, Notizen, Endzeit) " +
-												"VALUES (@FirstName, @LastName, @DeviceName, @Endkosten, @Description, @Endzeit)", conn)) {
-				cmdInsert.Parameters.AddWithValue("@FirstName", _firstName);
-				cmdInsert.Parameters.AddWithValue("@LastName", _lastName);
-				cmdInsert.Parameters.AddWithValue("@DeviceName", "Sonstiges"); // "Sonstiges" is the device name for miscellaneous costs
-				cmdInsert.Parameters.AddWithValue("@Endkosten", value);
-				cmdInsert.Parameters.AddWithValue("@Description", rtbDescription.Text);
-				cmdInsert.Parameters.AddWithValue("@Endzeit", DateTime.Now);
-				cmdInsert.ExecuteNonQuery();
-			}
-
-			// If the action is buying credits, then adjust the user's credit level
-			if (string.Equals(_action, "Kaufkreditpunkte", StringComparison.OrdinalIgnoreCase)) {
-				using (var cmdUpdate = new SqlCommand("UPDATE Benutzer SET Kreditpunkte = @Kreditpunkte WHERE Vorname = @Vorname AND Nachname = @Nachname", conn)) {
-					cmdUpdate.Parameters.Add(new SqlParameter("@Vorname", SqlDbType.NVarChar, 256) { Value = _firstName });
-					cmdUpdate.Parameters.Add(new SqlParameter("@Nachname", SqlDbType.NVarChar, 256) { Value = _lastName });
-					cmdUpdate.Parameters.Add(new SqlParameter("@Kreditpunkte", SqlDbType.Int, 10) { Value = 10 }); // default is 10 credits
-					cmdUpdate.ExecuteNonQuery();
+			try {
+				using var conn = new SqlConnection(_connectionString);
+				conn.Open();
+				using (var cmdInsert = new SqlCommand("INSERT INTO Gerätenutzung (Vorname, Nachname, Gerätename, Endkosten, Notizen, Endzeit) " +
+													"VALUES (@FirstName, @LastName, @DeviceName, @Endkosten, @Description, @Endzeit)", conn)) {
+					cmdInsert.Parameters.Add(new SqlParameter("@FirstName", SqlDbType.NVarChar, 100) { Value = _firstName });
+					cmdInsert.Parameters.Add(new SqlParameter("@LastName", SqlDbType.NVarChar, 100) { Value = _lastName });
+					cmdInsert.Parameters.Add(new SqlParameter("@DeviceName", SqlDbType.NVarChar, 100) { Value = "Sonstiges" }); // "Sonstiges" is the device name for miscellaneous costs
+					cmdInsert.Parameters.Add(new SqlParameter("@Endkosten", SqlDbType.Decimal, 10) { Value = value });
+					cmdInsert.Parameters.Add(new SqlParameter("@Description", SqlDbType.NVarChar, 1000) { Value = rtbDescription.Text });
+					cmdInsert.Parameters.Add(new SqlParameter("@Endzeit", SqlDbType.DateTime) { Value = DateTime.Now });
+					cmdInsert.ExecuteNonQuery();
 				}
-			}
+				// If the action is buying credits, then adjust the user's credit level
+				if (string.Equals(_action, "Kaufkreditpunkte", StringComparison.OrdinalIgnoreCase)) {
+					using (var cmdUpdate = new SqlCommand("UPDATE Benutzer SET Kreditpunkte = @Kreditpunkte WHERE Vorname = @Vorname AND Nachname = @Nachname", conn)) {
+						cmdUpdate.Parameters.Add(new SqlParameter("@Vorname", SqlDbType.NVarChar, 100) { Value = _firstName });
+						cmdUpdate.Parameters.Add(new SqlParameter("@Nachname", SqlDbType.NVarChar, 100) { Value = _lastName });
+						cmdUpdate.Parameters.Add(new SqlParameter("@Kreditpunkte", SqlDbType.Int, 10) { Value = 10 }); // default is 10 credits
+						cmdUpdate.ExecuteNonQuery();
+					}
+				}
 
-			this.Close();
+				this.Close();
+			}
+			catch (Exception ex) {
+				MessageBox.Show($"Fehler beim Aktualisieren der Kosten bzw. Kreditpunkte: {ex.Message}", "Error", MessageBoxButtons.OK, MessageBoxIcon.Error);
+			}
 		}
 	}
 }

@@ -19,7 +19,7 @@ namespace NuF_User_Administration
 			CultureInfo.DefaultThreadCurrentUICulture = culture;
 
             ApplicationConfiguration.Initialize();
-            Application.Run(new mainForm());
+            Application.Run(new MainForm());
         }
     }
 }

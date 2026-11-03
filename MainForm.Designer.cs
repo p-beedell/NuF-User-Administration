@@ -1,6 +1,6 @@
 ﻿namespace NuF_User_Administration
 {
-    partial class mainForm
+    partial class MainForm
     {
         /// <summary>
         ///  Required designer variable.
@@ -28,7 +28,7 @@
 		/// </summary>
 		private void InitializeComponent() {
 			components = new System.ComponentModel.Container();
-			System.ComponentModel.ComponentResourceManager resources = new System.ComponentModel.ComponentResourceManager(typeof(mainForm));
+			System.ComponentModel.ComponentResourceManager resources = new System.ComponentModel.ComponentResourceManager(typeof(MainForm));
 			bSubmit = new Button();
 			label2 = new Label();
 			tbEmail = new TextBox();
@@ -501,7 +501,7 @@
 			tbCredits.TabStop = false;
 			tbCredits.TextAlign = HorizontalAlignment.Right;
 			// 
-			// mainForm
+			// MainForm
 			// 
 			AcceptButton = bSubmit;
 			AutoScaleMode = AutoScaleMode.None;
@@ -532,13 +532,14 @@
 			Controls.Add(label4);
 			Controls.Add(label2);
 			Controls.Add(bSubmit);
+			HelpButton = true;
 			Icon = (Icon)resources.GetObject("$this.Icon");
 			MaximizeBox = false;
 			MinimizeBox = false;
-			Name = "mainForm";
+			Name = "MainForm";
 			SizeGripStyle = SizeGripStyle.Hide;
 			Text = "Benutzerzugriffssteuerung und Zahlungssystem = BuZ™";
-			Load += mainForm_Load;
+			HelpButtonClicked += MainForm_HelpButtonClicked;
 			gbGeräte.ResumeLayout(false);
 			((System.ComponentModel.ISupportInitialize)pictureBox11).EndInit();
 			((System.ComponentModel.ISupportInitialize)pictureBox10).EndInit();

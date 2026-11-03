@@ -1,12 +1,5 @@
 ﻿using Microsoft.Data.SqlClient;
-using Microsoft.VisualBasic.ApplicationServices;
-using System;
-using System.Collections.Generic;
-using System.ComponentModel;
 using System.Data;
-using System.Drawing;
-using System.Text;
-using System.Windows.Forms;
 
 namespace NuF_User_Administration {
 	public partial class EinführungErfassen : Form {
@@ -34,19 +27,24 @@ namespace NuF_User_Administration {
 		}
 
 		private void bSubmit_Click(object sender, EventArgs e) {
-			var sql = "INSERT INTO Geräteschulung (Vorname, Nachname, Gerätename, Schulungsdatum, Ausbilder) " +
-				"VALUES (@Vorname, @Nachname, @GeräteName, @Schulungsdatum, @Ausbilder)";
-			using var conn = new SqlConnection(_connectionString);
-			conn.Open();
-			using var cmd = new SqlCommand(sql, conn);
-			cmd.Parameters.Add(new SqlParameter("@Vorname", SqlDbType.NVarChar, 100) { Value = tbFirstName.Text.Trim() });
-			cmd.Parameters.Add(new SqlParameter("@Nachname", SqlDbType.NVarChar, 100) { Value = tbLastName.Text.Trim() });
-			cmd.Parameters.Add(new SqlParameter("@GeräteName", SqlDbType.NVarChar, 100) { Value = tbDevice.Text.Trim() });
-			cmd.Parameters.Add(new SqlParameter("@Schulungsdatum", SqlDbType.DateTime) { Value = dtTrainingDate.Value });
-			cmd.Parameters.Add(new SqlParameter("@Ausbilder", SqlDbType.NVarChar, 100) { Value = tbTrainer.Text.Trim() });
-			cmd.ExecuteNonQuery();
+			try {
+				var sql = "INSERT INTO Geräteschulung (Vorname, Nachname, Gerätename, Schulungsdatum, Ausbilder) " +
+					"VALUES (@Vorname, @Nachname, @GeräteName, @Schulungsdatum, @Ausbilder)";
+				using var conn = new SqlConnection(_connectionString);
+				conn.Open();
+				using var cmd = new SqlCommand(sql, conn);
+				cmd.Parameters.Add(new SqlParameter("@Vorname", SqlDbType.NVarChar, 100) { Value = tbFirstName.Text.Trim() });
+				cmd.Parameters.Add(new SqlParameter("@Nachname", SqlDbType.NVarChar, 100) { Value = tbLastName.Text.Trim() });
+				cmd.Parameters.Add(new SqlParameter("@GeräteName", SqlDbType.NVarChar, 100) { Value = tbDevice.Text.Trim() });
+				cmd.Parameters.Add(new SqlParameter("@Schulungsdatum", SqlDbType.DateTime) { Value = dtTrainingDate.Value });
+				cmd.Parameters.Add(new SqlParameter("@Ausbilder", SqlDbType.NVarChar, 100) { Value = tbTrainer.Text.Trim() });
+				cmd.ExecuteNonQuery();
 
-			this.Close();
+				this.Close();
+			}
+			catch (Exception ex) {
+				MessageBox.Show($"Fehler beim Einfügen des Schulungsdatensatzes: {ex.Message}", "Error", MessageBoxButtons.OK, MessageBoxIcon.Error);
+			}
 		}
 	}
 }
