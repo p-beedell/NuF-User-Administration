@@ -11,7 +11,7 @@ namespace NuF_User_Administration {
 		private readonly string _lastName;
 
 		// Constructor for the Bezahlung form, which takes a connection string, first name, and last name as parameters.
-		public Bezahlung (string connectionString, string firstName, string lastName) {
+		public Bezahlung(string connectionString, string firstName, string lastName) {
 			InitializeComponent();
 			try {
 				_connectionString = connectionString ?? throw new ArgumentNullException(nameof(connectionString));
@@ -23,7 +23,7 @@ namespace NuF_User_Administration {
 			catch (Exception ex) {
 				MessageBox.Show($"Fehler beim Initialisieren des Bezahlungsformulars: {ex.Message}", "Error", MessageBoxButtons.OK, MessageBoxIcon.Error);
 				this.Close();
-			}	
+			}
 		}
 
 		// Load the open costs for the user from the database and display them in the DataGridView.
@@ -58,11 +58,11 @@ namespace NuF_User_Administration {
 							object sObj = reader["Startzeit"];
 							DateTime? startDt = sObj == DBNull.Value ? null : (sObj is DateTime dt ? dt : Convert.ToDateTime(sObj));
 							string startText = startDt.HasValue ? startDt.Value.ToString("HH:mm:ss") : string.Empty;
-							
+
 							object eObj = reader["Endzeit"];
 							DateTime? endDt = eObj == DBNull.Value ? null : (eObj is DateTime dt2 ? dt2 : Convert.ToDateTime(eObj));
 							string endText = endDt.HasValue ? endDt.Value.ToString("HH:mm:ss") : string.Empty;
-							
+
 							object cObj = reader["Endkosten"];
 							decimal? chargeInEuro = cObj == DBNull.Value ? null : Convert.ToDecimal(cObj);
 
@@ -167,7 +167,7 @@ namespace NuF_User_Administration {
 					para.AppendText($"Datum: {DateTime.Now.ToString("dd.MM.yyyy")}\r\n");
 					para.AppendText($"Gesamt: {tbTotalCost.Text}\r\n");
 					Table table = sec.AddTable(true); // Create a table in Word
-					// Add header row
+													  // Add header row
 					table.ResetCells(dgvItems.Rows.Count + 1, dgvItems.ColumnCount);
 					TableRow headerRow = table.Rows[0];
 					headerRow.IsHeader = true;

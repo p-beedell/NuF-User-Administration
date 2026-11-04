@@ -23,8 +23,7 @@ internal sealed record ApiResponse(
 	object Body);
 
 // LanHttpListener class that listens for HTTP requests on a specified prefix and handles them using a provided request handler
-internal sealed class LanHttpListener : IDisposable
-{
+internal sealed class LanHttpListener : IDisposable {
 	private const int MaxRequestBytes = 1024 * 1024;
 	private static readonly TimeSpan RequestReadTimeout = TimeSpan.FromSeconds(10);
 	private readonly HttpListener _listener = new();
@@ -34,10 +33,8 @@ internal sealed class LanHttpListener : IDisposable
 	private readonly Func<ApiRequest, Task<ApiResponse>> _requestHandler;
 
 	// Constructor for the LanHttpListener class, initializes the listener with a request handler and an optional prefix
-	public LanHttpListener(Func<ApiRequest, Task<ApiResponse>> requestHandler, string prefix = "http://127.0.0.1:5080/") {
-		// Validate the requestHandler parameter
-		_requestHandler = requestHandler ?? throw new ArgumentNullException(nameof(requestHandler));
-		// Existing constructor validation and listener setup...
+	public LanHttpListener(Func<ApiRequest, Task<ApiResponse>> requestHandler, string prefix = "http://127.0.0.1:5080/") { // default prefix for local testing
+		_requestHandler = requestHandler ?? throw new ArgumentNullException(nameof(requestHandler)); // Validate the requestHandler parameter
 		if (!Uri.TryCreate(prefix, UriKind.Absolute, out var uri) || uri.Scheme != Uri.UriSchemeHttp || !prefix.EndsWith('/')) {
 			throw new ArgumentException("The listener prefix must be an HTTP URL ending with '/'.", nameof(prefix));
 		}
@@ -128,8 +125,7 @@ internal sealed class LanHttpListener : IDisposable
 	}
 
 	// Helper method to write a JSON response
-	private static async Task WriteJsonAsync(HttpListenerResponse response, HttpStatusCode statusCode, object value)
-	{
+	private static async Task WriteJsonAsync(HttpListenerResponse response, HttpStatusCode statusCode, object value) {
 		var payload = JsonSerializer.SerializeToUtf8Bytes(value);
 		response.StatusCode = (int)statusCode;
 		response.ContentType = "application/json; charset=utf-8";
@@ -138,10 +134,8 @@ internal sealed class LanHttpListener : IDisposable
 	}
 
 	// Dispose method to clean up resources
-	public void Dispose()
-	{
-		if (_stop.IsCancellationRequested)
-		{
+	public void Dispose() {
+		if (_stop.IsCancellationRequested) {
 			return;
 		}
 		_stop.Cancel();

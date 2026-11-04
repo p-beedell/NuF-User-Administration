@@ -4,25 +4,26 @@ using System.Data;
 using System.Diagnostics;
 using System.Net;
 using System.Net.Mail;
+using System.Configuration;
 
 namespace NuF_User_Administration {
 	public partial class MainForm : Form {
-
-		// Default connection string using LocalDB
-		private readonly string _connectionString = "Data Source=PUDDLESPOWER\\SQLEXPRESS;User ID=Admin;Password=Admin;Connect Timeout=30;Encrypt=False;Trust Server Certificate=True;Application Intent=ReadWrite;Command Timeout=30";
-		// Variable to hold the current user's first and last name for tracking purposes
+		// Default connection string using LocalDB - only for testing purposes. In production, use the connection string from app.config
+		//private readonly string _connectionString = "Data Source=PUDDLESPOWER\\SQLEXPRESS;User ID=Admin;Password=Admin;Connect Timeout=30;Encrypt=False;Trust Server Certificate=True;Application Intent=ReadWrite;Command Timeout=30";
+		private readonly string _connectionString = ConfigurationManager.ConnectionStrings["NuFDatabase"]?.ConnectionString
+			?? throw new ConfigurationErrorsException("Missing connection string: NuFDatabase");
+		// Variables to hold the current user's first and last name for tracking purposes
 		private string _firstName = string.Empty; // Initialize firstName to an empty string
 		private string _lastName = string.Empty; // Initialize lastName to an empty string	
-												 // ToolTip for device picture boxes
+		// ToolTip for device picture boxes
 		private readonly ToolTip _deviceToolTip = new ToolTip();
 		// HTTP listener for LAN communication
-		private readonly LanHttpListener _listener;
+		private LanHttpListener _listener;
 		// Constructor for the form, initializes components and sets up the Load event handler
 		public MainForm() {
 			InitializeComponent();
-
 			this.Load += Form1_Load; // Load table list after initialization
-			_listener = new LanHttpListener(HandleApiRequestAsync);
+
 			Shown += MainForm_Shown;
 		}
 
@@ -30,6 +31,9 @@ namespace NuF_User_Administration {
 		// Start the HTTP listener when the form is shown, ensuring that the form handle exists before starting the listener
 		private void MainForm_Shown(object? sender, EventArgs e) {
 			try {
+				var listenerPrefix = ConfigurationManager.AppSettings["ListenerPrefix"]
+					?? throw new ConfigurationErrorsException("Missing app setting: ListenerPrefix");
+				_listener = new LanHttpListener(HandleApiRequestAsync, listenerPrefix);
 				_listener.Start(); // start the HTTP listener after the form handle exists
 			}
 			catch (HttpListenerException ex) {
@@ -520,7 +524,7 @@ namespace NuF_User_Administration {
 
 		// Should we add the user to the device's allowed list?
 		private void AddUserToPermittedUsers(string deviceName) {
-			if (MessageBox.Show("Möchten Sie dieses Einrichtung zur Liste der für den Benutzer zulässigen Einrichtungen hinzufügen?", deviceName, MessageBoxButtons.YesNo, MessageBoxIcon.Question) == DialogResult.Yes) {
+			if (MessageBox.Show("Möchten Sie diese Einweisung zur Liste der für den Benutzer zulässigen Einrichtungen hinzufügen?", deviceName, MessageBoxButtons.YesNo, MessageBoxIcon.Question) == DialogResult.Yes) {
 				using (var dlg = new EinführungErfassen(_connectionString, _firstName, _lastName, deviceName)) {
 					dlg.ShowDialog(this); // modal, this is owner
 				}

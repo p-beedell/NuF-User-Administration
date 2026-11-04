@@ -1,15 +1,12 @@
 using System.Globalization;
 
-namespace NuF_User_Administration
-{
-    internal static class Program
-    {
-        /// <summary>
-        ///  The main entry point for the application.
-        /// </summary>
-        [STAThread]
-        static void Main()
-        {
+namespace NuF_User_Administration {
+	internal static class Program {
+		/// <summary>
+		///  The main entry point for the application.
+		/// </summary>
+		[STAThread]
+		static void Main() {
 			// To customize application configuration such as set high DPI settings or default font,
 			// see https://aka.ms/applicationconfiguration.
 
@@ -18,8 +15,8 @@ namespace NuF_User_Administration
 			CultureInfo.DefaultThreadCurrentCulture = culture;
 			CultureInfo.DefaultThreadCurrentUICulture = culture;
 
-            ApplicationConfiguration.Initialize();
-            Application.Run(new MainForm());
-        }
-    }
+			ApplicationConfiguration.Initialize();
+			Application.Run(new MainForm());
+		}
+	}
 }

@@ -44,7 +44,7 @@
 			bPrint.Name = "bPrint";
 			bPrint.Size = new Size(107, 34);
 			bPrint.TabIndex = 0;
-			bPrint.Text = "Ausdrucken";
+			bPrint.Text = "Ausdruck";
 			bPrint.UseVisualStyleBackColor = true;
 			bPrint.Click += bPrint_Click;
 			// 
@@ -54,7 +54,7 @@
 			bAddCostItem.Name = "bAddCostItem";
 			bAddCostItem.Size = new Size(107, 65);
 			bAddCostItem.TabIndex = 1;
-			bAddCostItem.Text = "Zusätzlicher Artikel einfügen";
+			bAddCostItem.Text = "Zusätzlichen Artikel einfügen";
 			bAddCostItem.UseVisualStyleBackColor = true;
 			bAddCostItem.Click += bAddCostItem_Click;
 			// 

@@ -1,6 +1,3 @@
 <Solution>
-  <Project Path="../test/test.csproj" Id="e1b6753f-c919-4593-b348-019ccc477e5d">
-    <Build Solution="Release|*" Project="false" />
-  </Project>
   <Project Path="NuF User Administration.csproj" />
 </Solution>

@@ -4,10 +4,8 @@ using System.Data;
 namespace NuF_User_Administration {
 	public partial class EinführungErfassen : Form {
 		private readonly string _connectionString;
-		private readonly string _userFirstName;
-		private readonly string _userLastName;
-		private readonly string _device;
 
+		// Constructor for the EinführungErfassen form, initializes the form with the provided connection string, user first name, last name, and device name
 		public EinführungErfassen(string connectionString, string userFirstName, string userLastName, string device) {
 			InitializeComponent();
 
@@ -17,6 +15,7 @@ namespace NuF_User_Administration {
 			tbDevice.Text = device ?? throw new ArgumentNullException(nameof(device));
 		}
 
+		// Event handler for the "Trainer" text box text changed event, enables or disables the "Submit" button based on whether the trainer field is empty
 		private void tbTrainer_TextChanged(object sender, EventArgs e) {
 			if (string.IsNullOrWhiteSpace(tbTrainer.Text)) {
 				bSubmit.Enabled = false;
@@ -26,6 +25,7 @@ namespace NuF_User_Administration {
 			}
 		}
 
+		// Event handler for the "Submit" button click event, inserts the training record into the database
 		private void bSubmit_Click(object sender, EventArgs e) {
 			try {
 				var sql = "INSERT INTO Geräteschulung (Vorname, Nachname, Gerätename, Schulungsdatum, Ausbilder) " +
@@ -40,7 +40,7 @@ namespace NuF_User_Administration {
 				cmd.Parameters.Add(new SqlParameter("@Ausbilder", SqlDbType.NVarChar, 100) { Value = tbTrainer.Text.Trim() });
 				cmd.ExecuteNonQuery();
 
-				this.Close();
+				Close();
 			}
 			catch (Exception ex) {
 				MessageBox.Show($"Fehler beim Einfügen des Schulungsdatensatzes: {ex.Message}", "Error", MessageBoxButtons.OK, MessageBoxIcon.Error);
