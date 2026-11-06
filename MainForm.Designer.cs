@@ -561,7 +561,7 @@
 
 		#endregion
 
-		private Button bSubmit;
+		private Button bSubmit = null!;
 		private TextBox tbUserName;
 		private Label label2;
 		private TextBox tbEmail;

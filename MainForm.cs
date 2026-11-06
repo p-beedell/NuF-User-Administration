@@ -18,13 +18,12 @@ namespace NuF_User_Administration {
 		// ToolTip for device picture boxes
 		private readonly ToolTip _deviceToolTip = new ToolTip();
 		// HTTP listener for LAN communication
-		private LanHttpListener _listener;
+		private LanHttpListener? _listener;
 		// Constructor for the form, initializes components and sets up the Load event handler
 		public MainForm() {
 			InitializeComponent();
-			this.Load += Form1_Load; // Load table list after initialization
-
-			Shown += MainForm_Shown;
+			Load += MainForm_Load; // Load table list after initialization
+			Shown += MainForm_Shown; // Start the HTTP listener after the form is shown
 		}
 
 		#region LAN HTTP Listener Logic
@@ -90,8 +89,50 @@ namespace NuF_User_Administration {
 		#region Access Request and Termination Logic
 		// Handle access request from the LAN HTTP listener, confirm or deny access based on the user's permissions and the device being accessed
 		private ApiResponse HandleAccessRequest(ApiRequest request) {
-			if (!IsTheUserAllowedToUseTheDevice(request.Device)) {
-				// MessageBox.Show($"Zugang verweigert für: {_firstName} {_lastName}", "Zugang verweigert", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+			try {
+				if (!IsTheUserAllowedToUseTheDevice(request.Device)) {
+					// MessageBox.Show($"Zugang verweigert für: {_firstName} {_lastName}", "Zugang verweigert", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+					return new ApiResponse(
+						HttpStatusCode.Forbidden,
+						new {
+							Aktion = "Zugang verweigert",
+							Vorname = _firstName,
+							Nachname = _lastName,
+						});
+				}
+				// If the device is "Räumlichkeit", we need to perform a check-in for the user and log the start time in the database
+				if (request.Device == "Räumlichkeit") {
+					AssignTokenToUser(request.TokenId);
+					AddUserWithTokenToList(_firstName, _lastName);
+				}
+				else { // For other devices, we just log the start time of the device usage in the database
+					   // First check that this token ID is associated with a user
+					(var firstName, var lastName) = GetUserWithTokenDetails(request.TokenId); // this will get the firstName and lastName of the user with the tokenId
+					if (string.IsNullOrEmpty(firstName) || string.IsNullOrEmpty(lastName)) {
+						return new ApiResponse(
+							HttpStatusCode.BadRequest,
+							new { Aktion = $"Zugang verweigert - Token unbekannt" });
+					}
+					// Log the start time of the device useage in the database for this user
+					using var conn = new SqlConnection(_connectionString);
+					conn.Open();
+					using (var cmd = new SqlCommand("EXECUTE GeräteNutzungStarten @TokenId, @Device", conn)) {
+						cmd.Parameters.AddWithValue("@TokenId", request.TokenId);
+						cmd.Parameters.AddWithValue("@Device", request.Device);
+						cmd.ExecuteNonQuery();
+					}
+					ReplaceUserWithDeviceUsage(_firstName, _lastName, request.Device);
+				}
+				// request is positively processed, send positive response back to the requestor (access device)
+				return new ApiResponse(
+					HttpStatusCode.OK,
+					new {
+						Aktion = "Zugang gestattet",
+						Vorname = _firstName,
+						Nachname = _lastName
+					});
+			} catch(Exception ex) {
+				MessageBox.Show($"Error processing request: {ex.Message}", "Error", MessageBoxButtons.OK, MessageBoxIcon.Error);
 				return new ApiResponse(
 					HttpStatusCode.Forbidden,
 					new {
@@ -100,37 +141,6 @@ namespace NuF_User_Administration {
 						Nachname = _lastName,
 					});
 			}
-			// If the device is "Räumlichkeit", we need to perform a check-in for the user and log the start time in the database
-			if (request.Device == "Räumlichkeit") {
-				AssignTokenToUser(request.TokenId);
-				AddUserWithTokenToList(_firstName, _lastName);
-			}
-			else { // For other devices, we just log the start time of the device usage in the database
-				   // First check that this token ID is associated with a user
-				(var firstName, var lastName) = GetUserWithTokenDetails(request.TokenId); // this will get the firstName and lastName of the user with the tokenId
-				if (string.IsNullOrEmpty(firstName) || string.IsNullOrEmpty(lastName)) {
-					return new ApiResponse(
-						HttpStatusCode.BadRequest,
-						new { Aktion = $"Zugang verweigert - Token unbekannt" });
-				}
-				// Log the start time of the device useage in the database for this user
-				using var conn = new SqlConnection(_connectionString);
-				conn.Open();
-				using (var cmd = new SqlCommand("EXECUTE GeräteNutzungStarten @TokenId, @Device", conn)) {
-					cmd.Parameters.AddWithValue("@TokenId", request.TokenId);
-					cmd.Parameters.AddWithValue("@Device", request.Device);
-					cmd.ExecuteNonQuery();
-				}
-				ReplaceUserWithDeviceUsage(_firstName, _lastName, request.Device);
-			}
-			// request is positively processed, send positive response back to the requestor (access device)
-			return new ApiResponse(
-				HttpStatusCode.OK,
-				new {
-					Aktion = "Zugang gestattet",
-					Vorname = _firstName,
-					Nachname = _lastName
-				});
 		}
 
 		// Handle access termination from the LAN HTTP listener, log the end of access in the database and update the UI accordingly
@@ -207,7 +217,7 @@ namespace NuF_User_Administration {
 
 		#region Form Load and Initialization Logic
 		// Load event handler for the form, loads tables and initializes controls
-		private void Form1_Load(object sender, EventArgs e) {
+		private void MainForm_Load(object? sender, EventArgs e) {
 			try {
 
 				// Fill the ComboBox with existing user names for auto-complete
