@@ -5,6 +5,7 @@ using System.Diagnostics;
 using System.Net;
 using System.Net.Mail;
 using System.Configuration;
+using System.Security.Principal;
 
 namespace NuF_User_Administration {
 	public partial class MainForm : Form {
@@ -26,9 +27,9 @@ namespace NuF_User_Administration {
 			Shown += MainForm_Shown; // Start the HTTP listener after the form is shown
 		}
 
-		#region LAN HTTP Listener Logic
-		// Start the HTTP listener when the form is shown, ensuring that the form handle exists before starting the listener
-		private void MainForm_Shown(object? sender, EventArgs e) {
+        #region LAN HTTP Listener Logic
+        // Start the HTTP listener when the form is shown, ensuring that the form handle exists before starting the listener
+        private void MainForm_Shown(object? sender, EventArgs e) {
 			try {
 				var listenerPrefix = ConfigurationManager.AppSettings["ListenerPrefix"]
 					?? throw new ConfigurationErrorsException("Missing app setting: ListenerPrefix");
@@ -219,21 +220,25 @@ namespace NuF_User_Administration {
 		// Load event handler for the form, loads tables and initializes controls
 		private void MainForm_Load(object? sender, EventArgs e) {
 			try {
-
 				// Fill the ComboBox with existing user names for auto-complete
 				FillListOfExistingUserFirstNames();
 				FillListOfExistingUserLastNames();
 				FillListOfMembershipTypes(); // Fill the ListBox with membership types	
-
 				LoadImagesForDevices(); // Load images for devices
-										// Call this when initializing/loading picture boxes (e.g., in LoadImagesForDevices)
+				// Call this when initializing/loading picture boxes (e.g., in LoadImagesForDevices)
 				foreach (PictureBox pbDevice in gbGeräte.Controls.OfType<PictureBox>()) {
 					// avoid double-subscription
 					pbDevice.Click -= PictureBox_Click;
 					pbDevice.Click += PictureBox_Click;
 					pbDevice.Cursor = Cursors.Hand;
 				}
-			}
+				if (IsRunningAsAdministrator())
+                {
+                    // MessageBox.Show("Application is running as Administrator.", "Admin Privileges", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                    bDataDirect.Visible = true; // Show the button for direct database access
+					bShowPayment.Visible = true; // Show the payment button
+                }
+            }
 			catch (Exception ex) {
 				MessageBox.Show($"Error loading tables: {ex.Message}", "Error", MessageBoxButtons.OK, MessageBoxIcon.Error);
 			}
@@ -273,7 +278,7 @@ namespace NuF_User_Administration {
 			}
 		}
 
-		// Fill the ComboBoxe with existing user first names for auto-complete
+		// Fill the ComboBox with existing user first names for auto-complete
 		private void FillListOfExistingUserFirstNames() {
 			var acFirstName = new AutoCompleteStringCollection();
 			using var conn = new SqlConnection(_connectionString);
@@ -697,11 +702,19 @@ namespace NuF_User_Administration {
 		}
 
 
-		#endregion
+        #endregion
 
-		#region short-cut buttons - these may need to be removed in the future, but for now they are useful for testing and debugging
-		// Show the payment form for the currently selected user
-		private void bShowPayment_Click(object sender, EventArgs e) {
+        #region short-cut buttons - these may need to be removed in the future, but for now they are useful for testing and debugging
+        // Check if the application is running with administrator privileges
+        private static bool IsRunningAsAdministrator() {
+            using WindowsIdentity identity = WindowsIdentity.GetCurrent();
+            WindowsPrincipal principal = new WindowsPrincipal(identity);
+
+            return principal.IsInRole(WindowsBuiltInRole.Administrator);
+        }
+
+        // Show the payment form for the currently selected user
+        private void bShowPayment_Click(object sender, EventArgs e) {
 			if (string.IsNullOrEmpty(_firstName) || string.IsNullOrEmpty(_lastName) || !UserExists()) return;
 			//Show the payment form for this user
 			using (var dlg = new Bezahlung(_connectionString, _firstName, _lastName)) {
