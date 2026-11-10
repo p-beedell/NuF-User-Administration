@@ -3,12 +3,14 @@ using Spire.Doc;
 using Spire.Doc.Documents;
 using System.Data;
 using System.Diagnostics;
+using System.Globalization;
 
 namespace NuF_User_Administration {
 	public partial class Bezahlung : Form {
 		private readonly string _connectionString;
 		private readonly string _firstName;
 		private readonly string _lastName;
+		private int _timeInTheHallInMinutes = 0; // time in the hall in minutes, used to calculate the cost of the hall usage
 
 		// Constructor for the Bezahlung form, which takes a connection string, first name, and last name as parameters.
 		public Bezahlung(string connectionString, string firstName, string lastName) {
@@ -47,8 +49,8 @@ namespace NuF_User_Administration {
 			conn.Open();
 			using (var cmdSelect = new SqlCommand("SELECT Gerätename, Startzeit, Endzeit, Endkosten, Notizen FROM Gerätenutzung " +
 				"WHERE Endzeit IS NOT NULL AND Endkosten IS NOT NULL AND Bezahlt IS NULL AND Vorname = @FirstName AND Nachname = @LastName", conn)) {
-				cmdSelect.Parameters.AddWithValue("@FirstName", _firstName);
-				cmdSelect.Parameters.AddWithValue("@LastName", _lastName);
+				cmdSelect.Parameters.Add(new SqlParameter("@FirstName", SqlDbType.NVarChar, 256) { Value = _firstName });
+				cmdSelect.Parameters.Add(new SqlParameter("@LastName", SqlDbType.NVarChar, 256) { Value = _lastName });
 				using (var reader = cmdSelect.ExecuteReader()) {
 					if (reader.HasRows) {
 						// Display the open costs in a data grid view
@@ -62,6 +64,7 @@ namespace NuF_User_Administration {
 							object eObj = reader["Endzeit"];
 							DateTime? endDt = eObj == DBNull.Value ? null : (eObj is DateTime dt2 ? dt2 : Convert.ToDateTime(eObj));
 							string endText = endDt.HasValue ? endDt.Value.ToString("HH:mm:ss") : string.Empty;
+							_timeInTheHallInMinutes = (startDt.HasValue && endDt.HasValue) ? (int)(endDt.Value - startDt.Value).TotalMinutes : 0;
 
 							object cObj = reader["Endkosten"];
 							decimal? chargeInEuro = cObj == DBNull.Value ? null : Convert.ToDecimal(cObj);
@@ -70,12 +73,18 @@ namespace NuF_User_Administration {
 
 							// Use a credit point for the hall cost, if the use has any
 							if (device.Equals("Räumlichkeit", StringComparison.InvariantCultureIgnoreCase)) {
-								if (ReduceUserCredit()) {
-									notes += $"Die Gebühr in Höhe von {chargeInEuro} € für die Nutzung des Saals wird durch einen Guthabenpunkt abgedeckt.";
+								notes = $"Die Gebühr in Höhe von {chargeInEuro} € für die Nutzung des Saals wird durch das Abo abgedeckt.";
+								if (UseTheUserAbo(notes)) {
 									chargeInEuro = 0;
 								}
+								else
+									notes = $"Die Gebühr in Höhe von {chargeInEuro} € für die Nutzung des Saals wird durch Guthabenpunkten abgedeckt.";
+									if (ReduceUserCredit(notes)) {
+									chargeInEuro = 0;
+								}
+								else
+									notes = $"Die Gebühr in Höhe von {chargeInEuro} € für die Nutzung des Saals muss bezahlt werden.";
 							}
-
 							dgvItems.Rows.Add(device, startText, endText, chargeInEuro, notes);
 							totalCostInCent += (decimal)(chargeInEuro ?? 0m);
 						}
@@ -88,26 +97,57 @@ namespace NuF_User_Administration {
 			}
 		}
 
-		// If the user has credit points, then reduce them by one and return true, else return false
-		bool ReduceUserCredit() {
+		// Check if the user has a valid subscription (Abo) and return true if they do, else return false
+		private bool UseTheUserAbo(string paymentNotes) {
 			try {
 				using var conn = new SqlConnection(_connectionString);
 				conn.Open();
+				using (var cmdCheckAbo = new SqlCommand("SELECT AboEndDatum FROM Benutzer WHERE Vorname = @firstname AND Nachname = @lastname", conn)) {
+					cmdCheckAbo.Parameters.Add(new SqlParameter("@FirstName", SqlDbType.NVarChar, 100) { Value = _firstName });
+					cmdCheckAbo.Parameters.Add(new SqlParameter("@LastName", SqlDbType.NVarChar, 100) { Value = _lastName });
+					DateTime? aboEndDatum = (DateTime?)cmdCheckAbo.ExecuteScalar();
+					if (!aboEndDatum.HasValue || aboEndDatum.Value < DateTime.Now) return false; // no valid Abo, return with false
+				}
+				using (var cmdUpdateCosts = new SqlCommand("UPDATE Gerätenutzung SET Bezahlt = GETDATE(), Zahlungsmethode = 'Abo', Notizen = @PaymentNotes " +
+					"WHERE Endzeit IS NOT NULL AND Endkosten IS NOT NULL AND Bezahlt IS NULL AND Vorname = @firstname AND Nachname = @lastname AND Gerätename = 'Räumlichkeit'", conn)) {
+					cmdUpdateCosts.Parameters.Add(new SqlParameter("@FirstName", SqlDbType.NVarChar, 100) { Value = _firstName });
+					cmdUpdateCosts.Parameters.Add(new SqlParameter("@LastName", SqlDbType.NVarChar, 100) { Value = _lastName });
+					cmdUpdateCosts.Parameters.Add(new SqlParameter("@PaymentNotes", SqlDbType.NVarChar, 256) { Value = paymentNotes });
+					cmdUpdateCosts.ExecuteNonQuery();
+				}
+				return true; // user has a valid Abo, return with true
+			}
+			catch (Exception ex) {
+				MessageBox.Show($"Fehler bei der Überprüfung des Abo-Status: {ex.Message}", "Error", MessageBoxButtons.OK, MessageBoxIcon.Error);
+				return false;
+			}
+		}
+
+		// If the user has credit points, then reduce them by one and return true, else return false
+		bool ReduceUserCredit(string paymentNotes) {
+			try {
+				using var conn = new SqlConnection(_connectionString);
+				conn.Open();
+				int creditsUsed = _timeInTheHallInMinutes / 60; // 1 credit per hour, rounded down
 				using (var cmdCheck = new SqlCommand("SELECT Kreditpunkte FROM Benutzer WHERE Vorname = @firstname AND Nachname = @lastname", conn)) {
 					cmdCheck.Parameters.Add(new SqlParameter("@FirstName", SqlDbType.NVarChar, 100) { Value = _firstName });
 					cmdCheck.Parameters.Add(new SqlParameter("@LastName", SqlDbType.NVarChar, 100) { Value = _lastName });
 					int creditPoints = (int)cmdCheck.ExecuteScalar();
-					if (creditPoints < 1) return false; // no credit, return with false
+					if (creditPoints < creditsUsed) return false; // no or not enough credit, return with false
 				}
-				using (var cmdUpdateUser = new SqlCommand("UPDATE Benutzer SET Kreditpunkte = Kreditpunkte - 1 WHERE Vorname = @firstname AND Nachname = @lastname", conn)) {
+				// Reduce the user's credit points by the number of credits used
+				using (var cmdUpdateUser = new SqlCommand("UPDATE Benutzer SET Kreditpunkte = Kreditpunkte - @CreditsUsed " +
+					"WHERE Vorname = @firstname AND Nachname = @lastname", conn)) {
 					cmdUpdateUser.Parameters.Add(new SqlParameter("@FirstName", SqlDbType.NVarChar, 100) { Value = _firstName });
 					cmdUpdateUser.Parameters.Add(new SqlParameter("@LastName", SqlDbType.NVarChar, 100) { Value = _lastName });
+					cmdUpdateUser.Parameters.Add(new SqlParameter("@CreditsUsed", SqlDbType.Int) { Value = creditsUsed });
 					cmdUpdateUser.ExecuteNonQuery();
 				}
-				using (var cmdUpdateCosts = new SqlCommand("UPDATE Gerätenutzung SET Bezahlt = GETDATE(), Zahlungsmethode = 'Kreditpunkt' " +
+				using (var cmdUpdateCosts = new SqlCommand("UPDATE Gerätenutzung SET Bezahlt = GETDATE(), Zahlungsmethode = 'Kreditpunkte', Notizen = @PaymentNotes " +
 					"WHERE Endzeit IS NOT NULL AND Endkosten IS NOT NULL AND Bezahlt IS NULL AND Vorname = @firstname AND Nachname = @lastname AND Gerätename = 'Räumlichkeit'", conn)) {
 					cmdUpdateCosts.Parameters.Add(new SqlParameter("@FirstName", SqlDbType.NVarChar, 100) { Value = _firstName });
 					cmdUpdateCosts.Parameters.Add(new SqlParameter("@LastName", SqlDbType.NVarChar, 100) { Value = _lastName });
+					cmdUpdateCosts.Parameters.Add(new SqlParameter("@PaymentNotes", SqlDbType.NVarChar, 256) { Value = paymentNotes });
 					cmdUpdateCosts.ExecuteNonQuery();
 				}
 				return true;
@@ -181,7 +221,8 @@ namespace NuF_User_Administration {
 						table.Rows[row + 1].Cells[0].AddParagraph().AppendText(dgvItems.Rows[row].Cells[0].Value?.ToString() ?? ""); // Device
 						table.Rows[row + 1].Cells[1].AddParagraph().AppendText(dgvItems.Rows[row].Cells[1].Value?.ToString() ?? ""); // Start
 						table.Rows[row + 1].Cells[2].AddParagraph().AppendText(dgvItems.Rows[row].Cells[2].Value?.ToString() ?? ""); // End
-						table.Rows[row + 1].Cells[3].AddParagraph().AppendText((dgvItems.Rows[row].Cells[3].Value ?? 0) + " €"); // Charge
+						var charge = Convert.ToDecimal(dgvItems.Rows[row].Cells[3].Value ?? 0, CultureInfo.InvariantCulture);
+						table.Rows[row + 1].Cells[3].AddParagraph().AppendText(charge.ToString("C2", CultureInfo.GetCultureInfo("de-DE"))); // Charge
 						table.Rows[row + 1].Cells[4].AddParagraph().AppendText(dgvItems.Rows[row].Cells[4].Value?.ToString() ?? ""); // Notes
 					}
 					// Save the Word document

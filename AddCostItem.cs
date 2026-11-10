@@ -35,7 +35,6 @@ namespace NuF_User_Administration {
 				MessageBox.Show("Bitte geben Sie einen gültigen positiven Geldbetrag ein.", "Fehler", MessageBoxButtons.OK, MessageBoxIcon.Error);
 				return;
 			}
-
 			// Insert the new cost item into the database
 			try {
 				using var conn = new SqlConnection(_connectionString);
@@ -59,7 +58,15 @@ namespace NuF_User_Administration {
 						cmdUpdate.ExecuteNonQuery();
 					}
 				}
-
+				// If the action is buying an Abo, then adjust the expiry date of the Abo for this user
+				if (string.Equals(_action, "Kauf Abo (6 Monate)", StringComparison.OrdinalIgnoreCase)) {
+					using (var cmdUpdate = new SqlCommand("UPDATE Benutzer SET AboEndDatum = @AboEndDatum WHERE Vorname = @Vorname AND Nachname = @Nachname", conn)) {
+						cmdUpdate.Parameters.Add(new SqlParameter("@Vorname", SqlDbType.NVarChar, 100) { Value = _firstName });
+						cmdUpdate.Parameters.Add(new SqlParameter("@Nachname", SqlDbType.NVarChar, 100) { Value = _lastName });
+						cmdUpdate.Parameters.Add(new SqlParameter("@AboEndDatum", SqlDbType.DateTime) { Value = DateTime.Now.AddMonths(6) });
+						cmdUpdate.ExecuteNonQuery();
+					}
+				}
 				this.Close();
 			}
 			catch (Exception ex) {

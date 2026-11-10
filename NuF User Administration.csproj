@@ -9,6 +9,7 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <StartupObject>NuF_User_Administration.Program</StartupObject>
     <ApplicationIcon>DeviceImages\BuzUserAdministration.ico</ApplicationIcon>
+    <ForceDesignerDpiUnaware>true</ForceDesignerDpiUnaware>
   </PropertyGroup>
 
   <ItemGroup>

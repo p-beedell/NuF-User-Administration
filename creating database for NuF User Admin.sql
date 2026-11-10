@@ -32,6 +32,7 @@ CREATE TABLE Benutzer (
     CONSTRAINT BenutzerMitgliedschaftstypMussExistieren FOREIGN KEY (Mitgliedschaftstyp) REFERENCES Mitgliedschaftstypen (Mitgliedschaftstyp),
     TokenID            NVARCHAR (100)  NULL,
     LetzterBesuch      DATE NULL,
+    AboEndDatum        DATE NULL,
     Kreditpunkte       INT             DEFAULT 0 NOT NULL,
     CONSTRAINT VornameUndNachnameMussenEindeutig PRIMARY KEY (Vorname, Nachname)
 );

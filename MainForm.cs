@@ -11,12 +11,16 @@ namespace NuF_User_Administration {
 	public partial class MainForm : Form {
 		// Default connection string using LocalDB - only for testing purposes. In production, use the connection string from app.config
 		//private readonly string _connectionString = "Data Source=PUDDLESPOWER\\SQLEXPRESS;User ID=Admin;Password=Admin;Connect Timeout=30;Encrypt=False;Trust Server Certificate=True;Application Intent=ReadWrite;Command Timeout=30";
-		private readonly string _connectionString = ConfigurationManager.ConnectionStrings["NuFDatabase"]?.ConnectionString
-			?? throw new ConfigurationErrorsException("Missing connection string: NuFDatabase");
+		private readonly string _connectionString = GetConnectionString();
+
+		private static string GetConnectionString() {
+			return ConfigurationManager.ConnectionStrings["NuFDatabase"]?.ConnectionString
+				?? throw new ConfigurationErrorsException("Missing connection string: NuFDatabase");
+		}
 		// Variables to hold the current user's first and last name for tracking purposes
 		private string _firstName = string.Empty; // Initialize firstName to an empty string
 		private string _lastName = string.Empty; // Initialize lastName to an empty string	
-		// ToolTip for device picture boxes
+												 // ToolTip for device picture boxes
 		private readonly ToolTip _deviceToolTip = new ToolTip();
 		// HTTP listener for LAN communication
 		private LanHttpListener? _listener;
@@ -27,9 +31,9 @@ namespace NuF_User_Administration {
 			Shown += MainForm_Shown; // Start the HTTP listener after the form is shown
 		}
 
-        #region LAN HTTP Listener Logic
-        // Start the HTTP listener when the form is shown, ensuring that the form handle exists before starting the listener
-        private void MainForm_Shown(object? sender, EventArgs e) {
+		#region LAN HTTP Listener Logic
+		// Start the HTTP listener when the form is shown, ensuring that the form handle exists before starting the listener
+		private void MainForm_Shown(object? sender, EventArgs e) {
 			try {
 				var listenerPrefix = ConfigurationManager.AppSettings["ListenerPrefix"]
 					?? throw new ConfigurationErrorsException("Missing app setting: ListenerPrefix");
@@ -132,7 +136,8 @@ namespace NuF_User_Administration {
 						Vorname = _firstName,
 						Nachname = _lastName
 					});
-			} catch(Exception ex) {
+			}
+			catch (Exception ex) {
 				MessageBox.Show($"Error processing request: {ex.Message}", "Error", MessageBoxButtons.OK, MessageBoxIcon.Error);
 				return new ApiResponse(
 					HttpStatusCode.Forbidden,
@@ -225,20 +230,18 @@ namespace NuF_User_Administration {
 				FillListOfExistingUserLastNames();
 				FillListOfMembershipTypes(); // Fill the ListBox with membership types	
 				LoadImagesForDevices(); // Load images for devices
-				// Call this when initializing/loading picture boxes (e.g., in LoadImagesForDevices)
+										// Call this when initializing/loading picture boxes (e.g., in LoadImagesForDevices)
 				foreach (PictureBox pbDevice in gbGeräte.Controls.OfType<PictureBox>()) {
 					// avoid double-subscription
 					pbDevice.Click -= PictureBox_Click;
 					pbDevice.Click += PictureBox_Click;
 					pbDevice.Cursor = Cursors.Hand;
 				}
-				if (IsRunningAsAdministrator())
-                {
-                    // MessageBox.Show("Application is running as Administrator.", "Admin Privileges", MessageBoxButtons.OK, MessageBoxIcon.Information);
-                    bDataDirect.Visible = true; // Show the button for direct database access
+				if (!IsRunningAsAdministrator()) {
+					bDataDirect.Visible = true; // Show the button for direct database access
 					bShowPayment.Visible = true; // Show the payment button
-                }
-            }
+				}
+			}
 			catch (Exception ex) {
 				MessageBox.Show($"Error loading tables: {ex.Message}", "Error", MessageBoxButtons.OK, MessageBoxIcon.Error);
 			}
@@ -390,7 +393,7 @@ namespace NuF_User_Administration {
 		private void GetUserDetails() {
 			using var conn = new SqlConnection(_connectionString);
 			conn.Open();
-			using var cmd = new SqlCommand("SELECT Vorname, Nachname, Email, Telefon, PLZ, Startdatum, Mitgliedschaftstyp, Notizen, Kreditpunkte " +
+			using var cmd = new SqlCommand("SELECT Vorname, Nachname, Email, Telefon, PLZ, Startdatum, Mitgliedschaftstyp, Notizen, Kreditpunkte, AboEndDatum " +
 				"FROM Benutzer WHERE Vorname = @Vorname AND Nachname = @Nachname", conn);
 			cmd.Parameters.Add(new SqlParameter("@Vorname", SqlDbType.NVarChar, 256) { Value = _firstName });
 			cmd.Parameters.Add(new SqlParameter("@Nachname", SqlDbType.NVarChar, 256) { Value = _lastName });
@@ -404,6 +407,13 @@ namespace NuF_User_Administration {
 				lbMembership.SelectedItem = userDetails["Mitgliedschaftstyp"].ToString();
 				tbNotes.Text = userDetails["Notizen"].ToString();
 				tbCredits.Text = userDetails["Kreditpunkte"].ToString();
+				tbCredits.BackColor = Convert.ToInt32(userDetails["Kreditpunkte"]) <= 0 ? Color.LightCoral : Color.LimeGreen;
+				tbCredits.Enabled = true;
+				if (userDetails["AboEndDatum"] != DBNull.Value) {
+					tbAboEndDate.Text = Convert.ToDateTime(userDetails["AboEndDatum"]).ToString("dd.MM.yyyy");
+				}
+				else tbAboEndDate.Text = DateTime.Now.ToString("dd.MM.yyyy");
+				tbAboEndDate.BackColor = Convert.ToDateTime(tbAboEndDate.Text) < DateTime.Now ? Color.LightCoral : Color.LimeGreen;
 			}
 			else {
 				MessageBox.Show($"Benutzer '{_firstName} {_lastName}' nicht gefunden.", "Fehler", MessageBoxButtons.OK, MessageBoxIcon.Error);
@@ -695,26 +705,38 @@ namespace NuF_User_Administration {
 			if (string.IsNullOrEmpty(_firstName) || string.IsNullOrEmpty(_lastName) || !UserExists()) return;
 			//Show the payment form for this user
 			using (var dlg = new AddCostItem(_connectionString, _firstName, _lastName)) {
-				dlg.SetupFixedCostItem("Kaufkreditpunkte", "10 test credits", "50,00");
-				dlg.ShowDialog(this); // modal, this is the owner
+				var creditPrice = ConfigurationManager.AppSettings["10-erKarte"] ?? "45,00"; // Default price if not set in config
+				dlg.SetupFixedCostItem("Kaufkreditpunkte", "10 test credits", creditPrice);
+				dlg.ShowDialog(this);
 			}
 			GetUserDetails(); // refresh the form to show the adjusted credits
 		}
 
+		// Event handler for the "Buy Subscription" button click event, opens a form to allow the user to purchase a subscription
+		private void bBuyAbo_Click(object sender, EventArgs e) {
+			if (string.IsNullOrEmpty(_firstName) || string.IsNullOrEmpty(_lastName) || !UserExists()) return;
+			//Show the payment form for this user
+			using (var dlg = new AddCostItem(_connectionString, _firstName, _lastName)) {
+				var endDate = DateTime.Now.AddMonths(6).ToString("dd.MM.yyyy");
+				var aboPrice = ConfigurationManager.AppSettings["AboPreis6Monate"] ?? "180,00"; // Default price if not set in config
+				dlg.SetupFixedCostItem("Kauf Abo (6 Monate)", "Abo kaufen bis " + endDate + " (6 Monate)", aboPrice);
+				dlg.ShowDialog(this);
+			}
+			GetUserDetails(); // refresh the form to show the adjusted credits
+		}
 
-        #endregion
+		#endregion
 
-        #region short-cut buttons - these may need to be removed in the future, but for now they are useful for testing and debugging
-        // Check if the application is running with administrator privileges
-        private static bool IsRunningAsAdministrator() {
-            using WindowsIdentity identity = WindowsIdentity.GetCurrent();
-            WindowsPrincipal principal = new WindowsPrincipal(identity);
+		#region short-cut buttons - only shown when the application is running with administrator privileges
+		// Check if the application is running with administrator privileges
+		private static bool IsRunningAsAdministrator() {
+			using WindowsIdentity identity = WindowsIdentity.GetCurrent();
+			WindowsPrincipal principal = new WindowsPrincipal(identity);
+			return principal.IsInRole(WindowsBuiltInRole.Administrator);
+		}
 
-            return principal.IsInRole(WindowsBuiltInRole.Administrator);
-        }
-
-        // Show the payment form for the currently selected user
-        private void bShowPayment_Click(object sender, EventArgs e) {
+		// Show the payment form for the currently selected user
+		private void bShowPayment_Click(object sender, EventArgs e) {
 			if (string.IsNullOrEmpty(_firstName) || string.IsNullOrEmpty(_lastName) || !UserExists()) return;
 			//Show the payment form for this user
 			using (var dlg = new Bezahlung(_connectionString, _firstName, _lastName)) {
@@ -729,13 +751,13 @@ namespace NuF_User_Administration {
 			}
 		}
 
-		#endregion
-
+		// Event handler for the Help button click event, opens the User Guide in Word
 		private void MainForm_HelpButtonClicked(object sender, System.ComponentModel.CancelEventArgs e) {
 			// open the User Guide in Word where it can be printed or saved as PDF
 			string outputPath = @".\Templates\UserGuide.docx";
 			Process.Start(new ProcessStartInfo(outputPath) { UseShellExecute = true });
-
 		}
+		#endregion
+
 	}
 }
