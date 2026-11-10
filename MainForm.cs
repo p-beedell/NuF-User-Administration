@@ -99,7 +99,7 @@ namespace NuF_User_Administration {
 		// Handle access request from the LAN HTTP listener, confirm or deny access based on the user's permissions and the device being accessed
 		private ApiResponse HandleAccessRequest(ApiRequest request) {
 			try {
-				if (!IsTheUserAllowedToUseTheDevice(request.Device)) {
+				if (!IsTheUserAllowedToUseTheDevice(request.Device ?? "")) {
 					// MessageBox.Show($"Zugang verweigert für: {_firstName} {_lastName}", "Zugang verweigert", MessageBoxButtons.OK, MessageBoxIcon.Warning);
 					return new ApiResponse(
 						HttpStatusCode.Forbidden,
@@ -111,13 +111,13 @@ namespace NuF_User_Administration {
 				}
 				// If the device is "Räumlichkeit", we need to perform a check-in for the user and log the start time in the database
 				if (request.Device == "Räumlichkeit") {
-					AssignTokenToUser(request.TokenId);
+					AssignTokenToUser(request.TokenId ?? "");
 					AddUserWithTokenToList(_firstName, _lastName);
 				}
 				else { // For other devices, we just log the start time of the device usage in the database
 					   // First check that this token ID is associated with a user
-					(var firstName, var lastName) = GetUserWithTokenDetails(request.TokenId); // this will get the firstName and lastName of the user with the tokenId
-					if (string.IsNullOrEmpty(firstName) || string.IsNullOrEmpty(lastName)) {
+					   var (firstName, lastName) = GetUserWithTokenDetails(request.TokenId ?? ""); // this will get the firstName and lastName of the user with the tokenId
+					   if (string.IsNullOrEmpty(firstName) || string.IsNullOrEmpty(lastName)) {
 						return new ApiResponse(
 							HttpStatusCode.BadRequest,
 							new { Aktion = $"Zugang verweigert - Token unbekannt" });
@@ -126,11 +126,11 @@ namespace NuF_User_Administration {
 					using var conn = new SqlConnection(_connectionString);
 					conn.Open();
 					using (var cmd = new SqlCommand("EXECUTE GeräteNutzungStarten @TokenId, @Device", conn)) {
-						cmd.Parameters.AddWithValue("@TokenId", request.TokenId);
-						cmd.Parameters.AddWithValue("@Device", request.Device);
+						cmd.Parameters.Add(new SqlParameter("@TokenId", SqlDbType.NVarChar, 100) { Value = request.TokenId });
+						cmd.Parameters.Add(new SqlParameter("@Device", SqlDbType.NVarChar, 100) { Value = request.Device });
 						cmd.ExecuteNonQuery();
 					}
-					ReplaceUserWithDeviceUsage(_firstName, _lastName, request.Device);
+					ReplaceUserWithDeviceUsage(_firstName, _lastName, request.Device ?? string.Empty);
 				}
 				// request is positively processed, send positive response back to the requestor (access device)
 				return new ApiResponse(
@@ -157,24 +157,24 @@ namespace NuF_User_Administration {
 		private ApiResponse HandleAccessTermination(ApiRequest request) {
 			// MessageBox.Show($"Access termination received for device: {request.Device}, token: {request.TokenId}", "Access Termination", MessageBoxButtons.OK, MessageBoxIcon.Information);
 			// If the device is "Räumlichkeit", we need to perform a check-out for the user and log the end time in the database
-			string firstName = string.Empty;
-			string lastName = string.Empty;
-			(firstName, lastName) = GetUserWithTokenDetails(request.TokenId); // get firstName and lastName based on the tokenId
+			var (fnResult, lnResult) = GetUserWithTokenDetails(request.TokenId ?? ""); // get firstName and lastName based on the tokenId
+			string firstName = fnResult ?? string.Empty;
+			string lastName = lnResult ?? string.Empty;
 			if (request.Device != "Räumlichkeit") {
 				// Log the end time of the device useage in the database for this user
 				using var conn = new SqlConnection(_connectionString);
 				conn.Open();
 				using (var cmd = new SqlCommand("EXECUTE GeräteNutzungBeenden @TokenId, @Device", conn)) {
-					cmd.Parameters.AddWithValue("@TokenId", request.TokenId);
-					cmd.Parameters.AddWithValue("@Device", request.Device);
+					cmd.Parameters.Add(new SqlParameter("@TokenId", SqlDbType.NVarChar, 100) { Value = request.TokenId });
+					cmd.Parameters.Add(new SqlParameter("@Device", SqlDbType.NVarChar, 100) { Value = request.Device });
 					cmd.ExecuteNonQuery();
 				}
-				ReplaceDeviceUsageWithUser(firstName, lastName, request.Device);
+				ReplaceDeviceUsageWithUser(firstName, lastName, request.Device ?? "");
 			}
 			else { // on leaving the hall...
 				RemoveUserFromTokenList(firstName, lastName);
 				// Start background processing
-				_ = Task.Run(() => ReleaseTokenAndEndSession(request.TokenId));
+				_ = Task.Run(() => ReleaseTokenAndEndSession(request.TokenId ?? ""));
 			}
 			// end the http session
 			return new ApiResponse(
@@ -220,7 +220,7 @@ namespace NuF_User_Administration {
 
 		// Dispose of the HTTP listener when the form is closed
 		protected override void OnFormClosed(FormClosedEventArgs e) {
-			_listener.Dispose();
+			_listener?.Dispose();
 			base.OnFormClosed(e);
 		}
 		#endregion
@@ -240,8 +240,10 @@ namespace NuF_User_Administration {
 										// Call this when initializing/loading picture boxes (e.g., in LoadImagesForDevices)
 				foreach (PictureBox pbDevice in gbGeräte.Controls.OfType<PictureBox>()) {
 					// avoid double-subscription
+#pragma warning disable CS8622 // Nullability of reference types in type of parameter doesn't match the target delegate (possibly because of nullability attributes).
 					pbDevice.Click -= PictureBox_Click;
 					pbDevice.Click += PictureBox_Click;
+#pragma warning restore CS8622 // Nullability of reference types in type of parameter doesn't match the target delegate (possibly because of nullability attributes).
 					pbDevice.Cursor = Cursors.Hand;
 				}
 				if (IsRunningAsAdministrator()) {
@@ -445,7 +447,7 @@ namespace NuF_User_Administration {
 			cmd.Parameters.Add(new SqlParameter("@PLZ", SqlDbType.NVarChar, 256) { Value = string.IsNullOrWhiteSpace(tbPLZ.Text) ? "k.A." : tbPLZ.Text.Trim() });
 			cmd.Parameters.Add(new SqlParameter("@Startdatum", SqlDbType.DateTime) { Value = dtJoinDate.Value });
 			lbMembership.SelectedIndex = lbMembership.SelectedIndex >= 0 ? lbMembership.SelectedIndex : 0; // Ensure a valid selection
-			cmd.Parameters.Add(new SqlParameter("@Mitgliedschaftstyp", SqlDbType.NVarChar, 256) { Value = lbMembership.SelectedItem.ToString() });
+			cmd.Parameters.Add(new SqlParameter("@Mitgliedschaftstyp", SqlDbType.NVarChar, 256) { Value = lbMembership.SelectedItem?.ToString() ?? "Kein Mitgliedschaft" });
 			cmd.Parameters.Add(new SqlParameter("@Notizen", SqlDbType.NVarChar, 1000) { Value = tbNotes.Text.Trim() });
 			cmd.ExecuteNonQuery();
 
@@ -466,7 +468,7 @@ namespace NuF_User_Administration {
 			cmd.Parameters.Add(new SqlParameter("@PLZ", SqlDbType.NVarChar, 256) { Value = string.IsNullOrWhiteSpace(tbPLZ.Text) ? "k.A." : tbPLZ.Text.Trim() });
 			cmd.Parameters.Add(new SqlParameter("@Startdatum", SqlDbType.DateTime) { Value = dtJoinDate.Value });
 			lbMembership.SelectedIndex = lbMembership.SelectedIndex >= 0 ? lbMembership.SelectedIndex : 0; // Ensure a valid selection
-			cmd.Parameters.Add(new SqlParameter("@Mitgliedschaftstyp", SqlDbType.NVarChar, 256) { Value = lbMembership.SelectedItem.ToString() });
+			cmd.Parameters.Add(new SqlParameter("@Mitgliedschaftstyp", SqlDbType.NVarChar, 256) { Value = lbMembership.SelectedItem?.ToString() ?? "Kein Mitgliedschaft" });
 			cmd.Parameters.Add(new SqlParameter("@Notizen", SqlDbType.NVarChar, 1000) { Value = tbNotes.Text.Trim() });
 			var rowsAffected = cmd.ExecuteNonQuery();
 			if (rowsAffected == 0) {
@@ -572,15 +574,15 @@ namespace NuF_User_Administration {
 			using var conn = new SqlConnection(_connectionString);
 			conn.Open();
 			using (var cmd = new SqlCommand("EXECUTE TokenZuordnen @FirstName, @LastName, @TokenId;", conn)) {
-				cmd.Parameters.AddWithValue("@FirstName", _firstName);
-				cmd.Parameters.AddWithValue("@LastName", _lastName);
-				cmd.Parameters.AddWithValue("@TokenId", tokenId);
+				cmd.Parameters.Add(new SqlParameter("@FirstName", SqlDbType.NVarChar, 100) { Value = _firstName });
+				cmd.Parameters.Add(new SqlParameter("@LastName", SqlDbType.NVarChar, 100) { Value = _lastName });
+				cmd.Parameters.Add(new SqlParameter("@TokenId", SqlDbType.NVarChar, 100) { Value = tokenId });
 				cmd.ExecuteNonQuery();
 			}
 
 			// Start a hall use session for this user and log the start time in the database
 			using (var cmd = new SqlCommand("EXECUTE GeräteNutzungStarten @TokenId, Räumlichkeit", conn)) {
-				cmd.Parameters.AddWithValue("@TokenId", tokenId);
+				cmd.Parameters.Add(new SqlParameter("@TokenId", SqlDbType.NVarChar, 100) { Value = tokenId });
 				cmd.ExecuteNonQuery();
 			}
 		}
@@ -598,12 +600,12 @@ namespace NuF_User_Administration {
 			}
 			// Stop booking time on the device 'Räumlichkeit' usage
 			using (var cmdExec = new SqlCommand("EXEC GeräteNutzungBeenden @TokenId, Räumlichkeit", conn)) {
-				cmdExec.Parameters.AddWithValue("@TokenId", TokenId);
+				cmdExec.Parameters.Add(new SqlParameter("@TokenId", SqlDbType.NVarChar, 100) { Value = TokenId });
 				cmdExec.ExecuteNonQuery();
 			}
 			// Update the user record in the database: remove the tokenId and log the end of the hall use session
 			using (var cmdExec = new SqlCommand("EXEC TokenFreigeben @TokenId", conn)) {
-				cmdExec.Parameters.AddWithValue("@TokenId", TokenId);
+				cmdExec.Parameters.Add(new SqlParameter("@TokenId", SqlDbType.NVarChar, 100) { Value = TokenId });
 				cmdExec.ExecuteNonQuery();
 			}
 			// All WinForms controls must be accessed on the UI thread. This method
@@ -619,17 +621,18 @@ namespace NuF_User_Administration {
 		}
 
 		// Get the first and last name of the user associated with a given tokenId from the database
-		private (string firstName, string lastName) GetUserWithTokenDetails(string TokenId) {
-			string firstName, lastName;
+		private (string? firstName, string? lastName) GetUserWithTokenDetails(string TokenId) {
+			string? firstName = null;
+			string? lastName = null;
 			using var conn = new SqlConnection(_connectionString);
 			conn.Open();
 			// First get the first and last name of the user with this tokenId
 			using (var cmdSelect = new SqlCommand("SELECT Vorname, Nachname FROM Benutzer WHERE TokenId = @TokenId", conn)) {
-				cmdSelect.Parameters.AddWithValue("@TokenId", TokenId);
+				cmdSelect.Parameters.Add(new SqlParameter("@TokenId", SqlDbType.NVarChar, 100) { Value = TokenId });
 				using (var reader = cmdSelect.ExecuteReader()) {
 					if (reader.Read()) {
-						firstName = reader["Vorname"].ToString();
-						lastName = reader["Nachname"].ToString();
+						firstName = reader["Vorname"].ToString() ?? string.Empty;
+						lastName = reader["Nachname"].ToString() ?? string.Empty;
 					}
 					else {
 						firstName = string.Empty;
@@ -663,15 +666,15 @@ namespace NuF_User_Administration {
 			// Get the list of restricted devices including the ones that the user is trained to use, with trainig date and trainer name (using db function)
 			using (var cmdSelect = new SqlCommand("SELECT Gerätename, Schulungsdatum, Ausbilder " +
 													"FROM BenutzerGeräteschulung (@Vorname, @Nachname)", conn)) {
-				cmdSelect.Parameters.AddWithValue("@Vorname", _firstName);
-				cmdSelect.Parameters.AddWithValue("@Nachname", _lastName);
+				cmdSelect.Parameters.Add(new SqlParameter("@Vorname", SqlDbType.NVarChar, 100) { Value = _firstName });
+				cmdSelect.Parameters.Add(new SqlParameter("@Nachname", SqlDbType.NVarChar, 100) { Value = _lastName });
 				using (var reader = cmdSelect.ExecuteReader()) {
 					if (reader.Read()) {
 						// Add the device information to the itemsToPrint dictionary
 						do {
-							string deviceName = reader["Gerätename"].ToString();
-							string trainingDate = reader["Schulungsdatum"].ToString();
-							string trainerName = reader["Ausbilder"].ToString();
+							string deviceName = reader["Gerätename"].ToString() ?? string.Empty;
+							string trainingDate = reader["Schulungsdatum"].ToString() ?? string.Empty;
+							string trainerName = reader["Ausbilder"].ToString() ?? string.Empty;
 							itemsToPrint.Add($"{deviceName}_Datum", trainingDate);
 							itemsToPrint.Add($"{deviceName}_Ausbilder", trainerName);
 						} while (reader.Read());

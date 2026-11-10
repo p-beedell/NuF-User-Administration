@@ -101,7 +101,7 @@ internal sealed class LanHttpListener : IDisposable {
 				return;
 			}
 			var request = JsonSerializer.Deserialize<ApiRequest>(json);
-			var result = await _requestHandler(request).ConfigureAwait(false);
+			var result = await _requestHandler(request!).ConfigureAwait(false);
 			await WriteJsonAsync(
 				context.Response,
 				result.StatusCode,

@@ -15,10 +15,10 @@ namespace NuF_User_Administration {
 		// Constructor for the Bezahlung form, which takes a connection string, first name, and last name as parameters.
 		public Bezahlung(string connectionString, string firstName, string lastName) {
 			InitializeComponent();
+			_connectionString = connectionString ?? throw new ArgumentNullException(nameof(connectionString));
+			_firstName = firstName ?? throw new ArgumentNullException(nameof(firstName));
+			_lastName = lastName ?? throw new ArgumentNullException(nameof(lastName));
 			try {
-				_connectionString = connectionString ?? throw new ArgumentNullException(nameof(connectionString));
-				_firstName = firstName ?? throw new ArgumentNullException(nameof(firstName));
-				_lastName = lastName ?? throw new ArgumentNullException(nameof(lastName));
 				LoadCosts();
 				gbCharges.Text = $"Offene Posten für {_firstName} {_lastName}";
 			}
@@ -36,8 +36,8 @@ namespace NuF_User_Administration {
 			dgvItems.Columns.Add("Start", "Startzeit");
 			dgvItems.Columns.Add("End", "Endzeit");
 			dgvItems.Columns.Add("Charge", "Kosten");
-			dgvItems.Columns["Charge"].DefaultCellStyle.Alignment = DataGridViewContentAlignment.MiddleRight;
-			dgvItems.Columns["Charge"].DefaultCellStyle.Format = "C2"; // currency
+			dgvItems.Columns["Charge"]!.DefaultCellStyle.Alignment = DataGridViewContentAlignment.MiddleRight;
+			dgvItems.Columns["Charge"]!.DefaultCellStyle.Format = "C2"; // currency
 			dgvItems.Columns.Add("Notes", "Notizen");
 			dgvItems.AutoSizeColumnsMode = DataGridViewAutoSizeColumnsMode.Fill;
 			dgvItems.AllowUserToResizeColumns = true;
@@ -49,8 +49,8 @@ namespace NuF_User_Administration {
 			conn.Open();
 			using (var cmdSelect = new SqlCommand("SELECT Gerätename, Startzeit, Endzeit, Endkosten, Notizen FROM Gerätenutzung " +
 				"WHERE Endzeit IS NOT NULL AND Endkosten IS NOT NULL AND Bezahlt IS NULL AND Vorname = @FirstName AND Nachname = @LastName", conn)) {
-				cmdSelect.Parameters.Add(new SqlParameter("@FirstName", SqlDbType.NVarChar, 256) { Value = _firstName });
-				cmdSelect.Parameters.Add(new SqlParameter("@LastName", SqlDbType.NVarChar, 256) { Value = _lastName });
+				cmdSelect.Parameters.Add(new SqlParameter("@FirstName", SqlDbType.NVarChar, 100) { Value = _firstName });
+				cmdSelect.Parameters.Add(new SqlParameter("@LastName", SqlDbType.NVarChar, 100) { Value = _lastName });
 				using (var reader = cmdSelect.ExecuteReader()) {
 					if (reader.HasRows) {
 						// Display the open costs in a data grid view
@@ -85,7 +85,7 @@ namespace NuF_User_Administration {
 								else
 									notes = $"Die Gebühr in Höhe von {chargeInEuro} € für die Nutzung des Saals muss bezahlt werden.";
 							}
-							dgvItems.Rows.Add(device, startText, endText, chargeInEuro, notes);
+							dgvItems.Rows.Add(device, startText, endText, chargeInEuro!, notes);
 							totalCostInCent += (decimal)(chargeInEuro ?? 0m);
 						}
 						tbTotalCost.Text = totalCostInCent.ToString("F2") + " €";
