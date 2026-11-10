@@ -9,8 +9,6 @@ using System.Security.Principal;
 
 namespace NuF_User_Administration {
 	public partial class MainForm : Form {
-		// Default connection string using LocalDB - only for testing purposes. In production, use the connection string from app.config
-		//private readonly string _connectionString = "Data Source=PUDDLESPOWER\\SQLEXPRESS;User ID=Admin;Password=Admin;Connect Timeout=30;Encrypt=False;Trust Server Certificate=True;Application Intent=ReadWrite;Command Timeout=30";
 		private readonly string _connectionString = GetConnectionString();
 
 		private static string GetConnectionString() {
@@ -29,6 +27,12 @@ namespace NuF_User_Administration {
 			InitializeComponent();
 			Load += MainForm_Load; // Load table list after initialization
 			Shown += MainForm_Shown; // Start the HTTP listener after the form is shown
+			FormClosing += MainForm_FormClosing; // Allow sleep when form is closing
+		}
+
+		// Allow the PC to sleep again when the application closes
+		private void MainForm_FormClosing(object? sender, FormClosingEventArgs e) {
+			SleepPrevention.AllowSleep();
 		}
 
 		#region LAN HTTP Listener Logic
@@ -225,6 +229,9 @@ namespace NuF_User_Administration {
 		// Load event handler for the form, loads tables and initializes controls
 		private void MainForm_Load(object? sender, EventArgs e) {
 			try {
+				// Prevent the system from sleeping while the application is running
+				SleepPrevention.PreventSleep();
+
 				// Fill the ComboBox with existing user names for auto-complete
 				FillListOfExistingUserFirstNames();
 				FillListOfExistingUserLastNames();
@@ -237,7 +244,7 @@ namespace NuF_User_Administration {
 					pbDevice.Click += PictureBox_Click;
 					pbDevice.Cursor = Cursors.Hand;
 				}
-				if (!IsRunningAsAdministrator()) {
+				if (IsRunningAsAdministrator()) {
 					bDataDirect.Visible = true; // Show the button for direct database access
 					bShowPayment.Visible = true; // Show the payment button
 				}

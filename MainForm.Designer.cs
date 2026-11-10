@@ -485,7 +485,6 @@
 		#endregion
 
 		private Button bSubmit = null!;
-		private TextBox tbUserName;
 		private Label label2;
 		private TextBox tbEmail;
 		private Label label4;
