@@ -69,23 +69,27 @@ namespace NuF_User_Administration {
 							object cObj = reader["Endkosten"];
 							decimal? chargeInEuro = cObj == DBNull.Value ? null : Convert.ToDecimal(cObj);
 
-							string notes = reader["Notizen"] as string ?? string.Empty;
+							string paymentNotes = reader["Notizen"] as string ?? string.Empty;
 
 							// Use a credit point for the hall cost, if the use has any
 							if (device.Equals("Räumlichkeit", StringComparison.InvariantCultureIgnoreCase)) {
-								notes = $"Die Gebühr in Höhe von {chargeInEuro} € für die Nutzung des Saals wird durch das Abo abgedeckt.";
-								if (UseTheUserAbo(notes)) {
+								(bool hasActiveAbo, string aboPaymentNotes) = UseTheUserAbo(chargeInEuro?.ToString("F2") ?? "0.00");
+								if (hasActiveAbo) {
 									chargeInEuro = 0;
+									paymentNotes = aboPaymentNotes;
 								}
-								else
-									notes = $"Die Gebühr in Höhe von {chargeInEuro} € für die Nutzung des Saals wird durch Guthabenpunkten abgedeckt.";
-									if (ReduceUserCredit(notes)) {
-									chargeInEuro = 0;
+								else {
+									(bool hasSufficientCredit, string creditPaymentNotes) = ReduceUserCredit(chargeInEuro?.ToString("F2") ?? "0.00");
+									if (hasSufficientCredit) {
+										chargeInEuro = 0;
+										paymentNotes = creditPaymentNotes;
+									}
+									else {
+										paymentNotes = $"Die Gebühr in Höhe von {chargeInEuro} € für die Nutzung des Saals muss bezahlt werden.";
+									}
 								}
-								else
-									notes = $"Die Gebühr in Höhe von {chargeInEuro} € für die Nutzung des Saals muss bezahlt werden.";
 							}
-							dgvItems.Rows.Add(device, startText, endText, chargeInEuro!, notes);
+							dgvItems.Rows.Add(device, startText, endText, chargeInEuro!, paymentNotes);
 							totalCostInCent += (decimal)(chargeInEuro ?? 0m);
 						}
 						tbTotalCost.Text = totalCostInCent.ToString("F2") + " €";
@@ -98,16 +102,18 @@ namespace NuF_User_Administration {
 		}
 
 		// Check if the user has a valid subscription (Abo) and return true if they do, else return false
-		private bool UseTheUserAbo(string paymentNotes) {
+		private (bool, string) UseTheUserAbo(string chargeInEuro) {
 			try {
 				using var conn = new SqlConnection(_connectionString);
 				conn.Open();
 				using (var cmdCheckAbo = new SqlCommand("SELECT AboEndDatum FROM Benutzer WHERE Vorname = @firstname AND Nachname = @lastname", conn)) {
 					cmdCheckAbo.Parameters.Add(new SqlParameter("@FirstName", SqlDbType.NVarChar, 100) { Value = _firstName });
 					cmdCheckAbo.Parameters.Add(new SqlParameter("@LastName", SqlDbType.NVarChar, 100) { Value = _lastName });
-					DateTime? aboEndDatum = (DateTime?)cmdCheckAbo.ExecuteScalar();
-					if (!aboEndDatum.HasValue || aboEndDatum.Value < DateTime.Now) return false; // no valid Abo, return with false
+					object aboEndValue = cmdCheckAbo.ExecuteScalar();
+					DateTime? aboEndDatum = aboEndValue is DateTime date ? date : null;
+					if (!aboEndDatum.HasValue || aboEndDatum.Value < DateTime.Now) return (false, string.Empty); // no valid Abo, return with false
 				}
+				var paymentNotes = $"Die Gebühr in Höhe von {chargeInEuro} € für die Nutzung des Saals wird durch das Abo abgedeckt.";
 				using (var cmdUpdateCosts = new SqlCommand("UPDATE Gerätenutzung SET Bezahlt = GETDATE(), Zahlungsmethode = 'Abo', Notizen = @PaymentNotes " +
 					"WHERE Endzeit IS NOT NULL AND Endkosten IS NOT NULL AND Bezahlt IS NULL AND Vorname = @firstname AND Nachname = @lastname AND Gerätename = 'Räumlichkeit'", conn)) {
 					cmdUpdateCosts.Parameters.Add(new SqlParameter("@FirstName", SqlDbType.NVarChar, 100) { Value = _firstName });
@@ -115,16 +121,16 @@ namespace NuF_User_Administration {
 					cmdUpdateCosts.Parameters.Add(new SqlParameter("@PaymentNotes", SqlDbType.NVarChar, 256) { Value = paymentNotes });
 					cmdUpdateCosts.ExecuteNonQuery();
 				}
-				return true; // user has a valid Abo, return with true
+				return (true, paymentNotes); // user has a valid Abo, return with true and payment notes
 			}
 			catch (Exception ex) {
 				MessageBox.Show($"Fehler bei der Überprüfung des Abo-Status: {ex.Message}", "Error", MessageBoxButtons.OK, MessageBoxIcon.Error);
-				return false;
+				return (false, string.Empty);
 			}
 		}
 
 		// If the user has credit points, then reduce them by one and return true, else return false
-		bool ReduceUserCredit(string paymentNotes) {
+		private (bool, string) ReduceUserCredit(string chargeInEuro) {
 			try {
 				using var conn = new SqlConnection(_connectionString);
 				conn.Open();
@@ -133,7 +139,7 @@ namespace NuF_User_Administration {
 					cmdCheck.Parameters.Add(new SqlParameter("@FirstName", SqlDbType.NVarChar, 100) { Value = _firstName });
 					cmdCheck.Parameters.Add(new SqlParameter("@LastName", SqlDbType.NVarChar, 100) { Value = _lastName });
 					int creditPoints = (int)cmdCheck.ExecuteScalar();
-					if (creditPoints < creditsUsed) return false; // no or not enough credit, return with false
+					if (creditPoints == 0 || creditPoints < creditsUsed) return (false, string.Empty); // no or not enough credit, return with false
 				}
 				// Reduce the user's credit points by the number of credits used
 				using (var cmdUpdateUser = new SqlCommand("UPDATE Benutzer SET Kreditpunkte = Kreditpunkte - @CreditsUsed " +
@@ -143,6 +149,7 @@ namespace NuF_User_Administration {
 					cmdUpdateUser.Parameters.Add(new SqlParameter("@CreditsUsed", SqlDbType.Int) { Value = creditsUsed });
 					cmdUpdateUser.ExecuteNonQuery();
 				}
+				var paymentNotes = $"Die Gebühr in Höhe von {chargeInEuro} € für die Nutzung des Saals wird durch Guthabenpunkten abgedeckt.";
 				using (var cmdUpdateCosts = new SqlCommand("UPDATE Gerätenutzung SET Bezahlt = GETDATE(), Zahlungsmethode = 'Kreditpunkte', Notizen = @PaymentNotes " +
 					"WHERE Endzeit IS NOT NULL AND Endkosten IS NOT NULL AND Bezahlt IS NULL AND Vorname = @firstname AND Nachname = @lastname AND Gerätename = 'Räumlichkeit'", conn)) {
 					cmdUpdateCosts.Parameters.Add(new SqlParameter("@FirstName", SqlDbType.NVarChar, 100) { Value = _firstName });
@@ -150,11 +157,11 @@ namespace NuF_User_Administration {
 					cmdUpdateCosts.Parameters.Add(new SqlParameter("@PaymentNotes", SqlDbType.NVarChar, 256) { Value = paymentNotes });
 					cmdUpdateCosts.ExecuteNonQuery();
 				}
-				return true;
+				return (true, paymentNotes);
 			}
 			catch (Exception ex) {
 				MessageBox.Show($"Fehler bei der Verringerung des Nutzerguthabens: {ex.Message}", "Error", MessageBoxButtons.OK, MessageBoxIcon.Error);
-				return false;
+				return (false, string.Empty);
 			}
 		}
 

@@ -10,7 +10,7 @@ using System.Security.Principal;
 namespace NuF_User_Administration {
 	public partial class MainForm : Form {
 		private readonly string _connectionString = GetConnectionString();
-
+		// Get the connection string from the configuration file, throw an exception if it's missing
 		private static string GetConnectionString() {
 			return ConfigurationManager.ConnectionStrings["NuFDatabase"]?.ConnectionString
 				?? throw new ConfigurationErrorsException("Missing connection string: NuFDatabase");
@@ -20,6 +20,7 @@ namespace NuF_User_Administration {
 		private string _lastName = string.Empty; // Initialize lastName to an empty string	
 												 // ToolTip for device picture boxes
 		private readonly ToolTip _deviceToolTip = new ToolTip();
+
 		// HTTP listener for LAN communication
 		private LanHttpListener? _listener;
 		// Constructor for the form, initializes components and sets up the Load event handler
@@ -130,7 +131,7 @@ namespace NuF_User_Administration {
 						cmd.Parameters.Add(new SqlParameter("@Device", SqlDbType.NVarChar, 100) { Value = request.Device });
 						cmd.ExecuteNonQuery();
 					}
-					ReplaceUserWithDeviceUsage(_firstName, _lastName, request.Device ?? string.Empty);
+					DisplayUserWithDeviceUsage(_firstName, _lastName, request.Device ?? string.Empty);
 				}
 				// request is positively processed, send positive response back to the requestor (access device)
 				return new ApiResponse(
@@ -155,7 +156,6 @@ namespace NuF_User_Administration {
 
 		// Handle access termination from the LAN HTTP listener, log the end of access in the database and update the UI accordingly
 		private ApiResponse HandleAccessTermination(ApiRequest request) {
-			// MessageBox.Show($"Access termination received for device: {request.Device}, token: {request.TokenId}", "Access Termination", MessageBoxButtons.OK, MessageBoxIcon.Information);
 			// If the device is "Räumlichkeit", we need to perform a check-out for the user and log the end time in the database
 			var (fnResult, lnResult) = GetUserWithTokenDetails(request.TokenId ?? ""); // get firstName and lastName based on the tokenId
 			string firstName = fnResult ?? string.Empty;
@@ -190,7 +190,7 @@ namespace NuF_User_Administration {
 			lbUsersWithTokens.Items.Add($"{firstName} {lastName}");
 		}
 
-		private void ReplaceUserWithDeviceUsage(string firstName, string lastName, string deviceName) {
+		private void DisplayUserWithDeviceUsage(string firstName, string lastName, string deviceName) {
 			var userName = $"{firstName} {lastName}".Trim();
 			var itemWithDevice = $"{userName} - {deviceName}";
 
@@ -342,6 +342,10 @@ namespace NuF_User_Administration {
 			cbNewsletter.Checked = false;
 			tbPLZ.Text = string.Empty;
 			SetVisualDevicePermissions("Clear"); // Update device permissions to reflect no user selected
+			tbAboEndDate.Text = DateTime.Now.ToString("dd.MM.yyyy");
+			tbAboEndDate.BackColor = Color.LightGray;
+			tbCredits.Text = "0";
+			tbCredits.BackColor = Color.LightGray;
 		}
 
 		// Check if email is valid when the text changes in the email textbox
@@ -612,12 +616,12 @@ namespace NuF_User_Administration {
 			// is started with Task.Run, so marshal the list update and dialog.
 			BeginInvoke(() => {
 				lbUsersWithTokens.Items.Remove($"{firstName} {lastName}");
-
 				// Show the payment form for this user.
 				using (var dlg = new Bezahlung(_connectionString, firstName, lastName)) {
 					dlg.ShowDialog(this); // modal, this is owner
 				}
 			});
+			GetUserDetails(); // Refresh the user details in the form after payment
 		}
 
 		// Get the first and last name of the user associated with a given tokenId from the database
