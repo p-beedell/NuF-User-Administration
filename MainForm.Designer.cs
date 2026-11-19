@@ -73,6 +73,9 @@
 			label3 = new Label();
 			bBuyAbo = new Button();
 			tbAboEndDate = new TextBox();
+			tbRfidId = new TextBox();
+			labelRfidId = new Label();
+			rfidTimer = new System.Windows.Forms.Timer(components);
 			gbGeräte.SuspendLayout();
 			((System.ComponentModel.ISupportInitialize)pictureBox11).BeginInit();
 			((System.ComponentModel.ISupportInitialize)pictureBox10).BeginInit();
@@ -421,12 +424,33 @@
 			tbAboEndDate.TabStop = false;
 			toolTip1.SetToolTip(tbAboEndDate, resources.GetString("tbAboEndDate.ToolTip"));
 			// 
+			// tbRfidId
+			// 
+			resources.ApplyResources(tbRfidId, "tbRfidId");
+			tbRfidId.Name = "tbRfidId";
+			tbRfidId.ReadOnly = true;
+			tbRfidId.TabStop = false;
+			toolTip1.SetToolTip(tbRfidId, resources.GetString("tbRfidId.ToolTip"));
+			// 
+			// labelRfidId
+			// 
+			resources.ApplyResources(labelRfidId, "labelRfidId");
+			labelRfidId.Name = "labelRfidId";
+			toolTip1.SetToolTip(labelRfidId, resources.GetString("labelRfidId.ToolTip"));
+			// 
+			// rfidTimer
+			// 
+			rfidTimer.Interval = 500;
+			rfidTimer.Tick += rfidTimer_Tick;
+			// 
 			// MainForm
 			// 
 			AcceptButton = bSubmit;
 			resources.ApplyResources(this, "$this");
 			AutoScaleMode = AutoScaleMode.Dpi;
 			Controls.Add(tbAboEndDate);
+			Controls.Add(tbRfidId);
+			Controls.Add(labelRfidId);
 			Controls.Add(bBuyAbo);
 			Controls.Add(label3);
 			Controls.Add(tbCredits);
@@ -528,5 +552,8 @@
 		private Label label3;
 		private Button bBuyAbo;
 		private TextBox tbAboEndDate;
+		private TextBox tbRfidId;
+		private Label labelRfidId;
+		private System.Windows.Forms.Timer rfidTimer;
 	}
 }

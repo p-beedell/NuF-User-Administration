@@ -23,9 +23,18 @@ namespace NuF_User_Administration {
 
 		// HTTP listener for LAN communication
 		private LanHttpListener? _listener;
+		// RFID proximity reader for reading RFID tags
+		private RfidProximityReader? _rfidReader;
 		// Constructor for the form, initializes components and sets up the Load event handler
 		public MainForm() {
 			InitializeComponent();
+			try {
+				_rfidReader = new RfidProximityReader();
+				rfidTimer.Start();
+			}
+			catch (Exception ex) {
+				tbRfidId.Text = ex.Message;
+			}
 			Load += MainForm_Load; // Load table list after initialization
 			Shown += MainForm_Shown; // Start the HTTP listener after the form is shown
 			FormClosing += MainForm_FormClosing; // Allow sleep when form is closing
@@ -33,7 +42,22 @@ namespace NuF_User_Administration {
 
 		// Allow the PC to sleep again when the application closes
 		private void MainForm_FormClosing(object? sender, FormClosingEventArgs e) {
+			rfidTimer.Stop();
+			_rfidReader?.Dispose();
 			SleepPrevention.AllowSleep();
+		}
+
+		private void rfidTimer_Tick(object? sender, EventArgs e) {
+			if (_rfidReader is null) {
+				return;
+			}
+
+			if (_rfidReader.TryReadUid(out string? uid, out string? status)) {
+				tbRfidId.Text = uid;
+			}
+			else {
+				tbRfidId.Text = status ?? "Kein Chip erkannt";
+			}
 		}
 
 		#region LAN HTTP Listener Logic
