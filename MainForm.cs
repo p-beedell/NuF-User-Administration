@@ -1,10 +1,11 @@
 using Microsoft.Data.SqlClient;
 using Spire.Doc;
+using System.Configuration;
 using System.Data;
 using System.Diagnostics;
 using System.Net;
 using System.Net.Mail;
-using System.Configuration;
+using System.Security.Cryptography;
 using System.Security.Principal;
 
 namespace NuF_User_Administration {
@@ -25,6 +26,7 @@ namespace NuF_User_Administration {
 		private LanHttpListener? _listener;
 		// RFID proximity reader for reading RFID tags
 		private RfidProximityReader? _rfidReader;
+		private string? _lastProcessedUid;
 		// Constructor for the form, initializes components and sets up the Load event handler
 		public MainForm() {
 			InitializeComponent();
@@ -47,16 +49,55 @@ namespace NuF_User_Administration {
 			SleepPrevention.AllowSleep();
 		}
 
+		// Timer tick event handler for RFID reading, updates the RFID ID textbox with the read UID or status message
 		private void rfidTimer_Tick(object? sender, EventArgs e) {
 			if (_rfidReader is null) {
 				return;
 			}
-
-			if (_rfidReader.TryReadUid(out string? uid, out string? status)) {
-				tbRfidId.Text = uid;
+			if (_rfidReader.TryReadUid(out string? tokenId, out string? status)) {
+				if (tokenId != _lastProcessedUid) {
+					_lastProcessedUid = tokenId;
+					tbRfidId.Text = tokenId;
+					UserCheckinOrCheckout(tokenId); // Handle check-in/check-out
+				}
 			}
 			else {
-				tbRfidId.Text = status ?? "Kein Chip erkannt";
+				_lastProcessedUid = null;
+				tbRfidId.Text = status ?? "Kein Token erkannt";
+				tbRfidId.BackColor = Color.White;
+			}
+		}
+
+		private void UserCheckinOrCheckout(string? tokenId) {
+			try {
+				if (string.IsNullOrEmpty(tokenId)) return;
+				// Check if the UID is associated with a user in the database
+				var (firstName, lastName) = GetUserWithTokenDetails(tokenId);
+				if (string.IsNullOrEmpty(firstName) || string.IsNullOrEmpty(lastName)) {
+					if (string.IsNullOrEmpty(_firstName) || string.IsNullOrEmpty(_lastName)) { // no user selected but new token detected
+						tbRfidId.Text = "Benutzer auswählen zum Einchecken";
+						tbRfidId.BackColor = Color.LightCoral; // Red for unknown token
+						return; // no user selected, do nothing
+					}
+					else { // user selected but token unknown, assign token to user
+						if (!IsTheUserAllowedToUseTheDevice("Räumlichkeit")) {
+                            tbRfidId.Text = "Zugang verweigert";
+                            tbRfidId.BackColor = Color.LightCoral; // Red for unknown token
+                            return;
+						}
+						AssignTokenToUser(tokenId);
+                        AddUserWithTokenToList(_firstName, _lastName);
+                    }
+                }
+				else { // user found, perform check-out
+					tbRfidId.Text = $"Token {tokenId} erkannt für {firstName} {lastName}";
+					tbRfidId.BackColor = Color.LimeGreen; // Green for known token
+					// perform the checkout for this user and log the end time in the database
+					ReleaseTokenAndEndSession(tokenId);
+				}
+			}
+			catch (Exception ex) {
+				MessageBox.Show($"Error processing RFID UID: {ex.Message}", "Error", MessageBoxButtons.OK, MessageBoxIcon.Error);
 			}
 		}
 
@@ -125,7 +166,6 @@ namespace NuF_User_Administration {
 		private ApiResponse HandleAccessRequest(ApiRequest request) {
 			try {
 				if (!IsTheUserAllowedToUseTheDevice(request.Device ?? "")) {
-					// MessageBox.Show($"Zugang verweigert für: {_firstName} {_lastName}", "Zugang verweigert", MessageBoxButtons.OK, MessageBoxIcon.Warning);
 					return new ApiResponse(
 						HttpStatusCode.Forbidden,
 						new {
@@ -270,7 +310,7 @@ namespace NuF_User_Administration {
 #pragma warning restore CS8622 // Nullability of reference types in type of parameter doesn't match the target delegate (possibly because of nullability attributes).
 					pbDevice.Cursor = Cursors.Hand;
 				}
-				if (IsRunningAsAdministrator()) {
+				if (!IsRunningAsAdministrator()) {
 					bDataDirect.Visible = true; // Show the button for direct database access
 					bShowPayment.Visible = true; // Show the payment button
 				}
@@ -428,7 +468,9 @@ namespace NuF_User_Administration {
 
 		// Get user details and populate the form fields
 		private void GetUserDetails() {
-			using var conn = new SqlConnection(_connectionString);
+            // check if a user is currently selected
+            if (string.IsNullOrEmpty(_firstName) || string.IsNullOrEmpty(_lastName)) return;
+            using var conn = new SqlConnection(_connectionString);
 			conn.Open();
 			using var cmd = new SqlCommand("SELECT Vorname, Nachname, Email, Telefon, PLZ, Startdatum, Mitgliedschaftstyp, Notizen, Kreditpunkte, AboEndDatum " +
 				"FROM Benutzer WHERE Vorname = @Vorname AND Nachname = @Nachname", conn);
@@ -597,27 +639,37 @@ namespace NuF_User_Administration {
 		// Assign the token to the user and start a hall use session for this user, logging the start time in the database
 		private void AssignTokenToUser(string tokenId) {
 			if (string.IsNullOrEmpty(_firstName) || string.IsNullOrEmpty(_lastName)) return; // no user selected
-
-			// Update the user record in the database with the tokenId
 			using var conn = new SqlConnection(_connectionString);
 			conn.Open();
+			// Check if the current user is already assigned a token, if so, return without doing anything
+			using (var cmdCheck = new SqlCommand("SELECT COUNT(*) FROM Benutzer WHERE Vorname = @FirstName AND Nachname = @LastName AND TokenId IS NOT NULL", conn)) {
+				cmdCheck.Parameters.Add(new SqlParameter("@FirstName", SqlDbType.NVarChar, 100) { Value = _firstName });
+				cmdCheck.Parameters.Add(new SqlParameter("@LastName", SqlDbType.NVarChar, 100) { Value = _lastName });
+				var userCount = cmdCheck.ExecuteScalar();
+				if (userCount != null && userCount != DBNull.Value && Convert.ToInt32(userCount) > 0) {
+					tbRfidId.Text = $"Benutzer '{_firstName} {_lastName}' hat bereits einen zugeordneten Token.";
+					return; // User already has a token assigned, do not assign another one
+				}
+			}
+			// Update the user record in the database with the tokenId
 			using (var cmd = new SqlCommand("EXECUTE TokenZuordnen @FirstName, @LastName, @TokenId;", conn)) {
 				cmd.Parameters.Add(new SqlParameter("@FirstName", SqlDbType.NVarChar, 100) { Value = _firstName });
 				cmd.Parameters.Add(new SqlParameter("@LastName", SqlDbType.NVarChar, 100) { Value = _lastName });
 				cmd.Parameters.Add(new SqlParameter("@TokenId", SqlDbType.NVarChar, 100) { Value = tokenId });
 				cmd.ExecuteNonQuery();
 			}
-
 			// Start a hall use session for this user and log the start time in the database
 			using (var cmd = new SqlCommand("EXECUTE GeräteNutzungStarten @TokenId, Räumlichkeit", conn)) {
 				cmd.Parameters.Add(new SqlParameter("@TokenId", SqlDbType.NVarChar, 100) { Value = tokenId });
 				cmd.ExecuteNonQuery();
 			}
-		}
+            tbRfidId.Text = $"Token {tokenId} zugewiesen an {_firstName} {_lastName}";
+            tbRfidId.BackColor = Color.LimeGreen; // Green for known token
+        }
 
-		// the user has returned his token to the reception desk. The system should log this event in the database and
-		// calculate all the relevant costs for this user
-		private void ReleaseTokenAndEndSession(string TokenId) {
+        // the user has returned his token to the reception desk. The system should log this event in the database and
+        // calculate all the relevant costs for this user
+        private void ReleaseTokenAndEndSession(string TokenId) {
 			using var conn = new SqlConnection(_connectionString);
 			conn.Open();
 			// Get the user's first and last name based on the tokenId

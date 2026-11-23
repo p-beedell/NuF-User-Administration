@@ -187,12 +187,12 @@ namespace NuF_User_Administration {
 					cmdUpdate.Parameters.Add(new SqlParameter("@LastName", SqlDbType.NVarChar, 100) { Value = _lastName });
 					cmdUpdate.Parameters.Add(new SqlParameter("@PaymentMethod", SqlDbType.NVarChar, 100) { Value = lbPaymentMethod.SelectedItem?.ToString() ?? string.Empty });
 					int rowsAffected = cmdUpdate.ExecuteNonQuery();
-					if (rowsAffected > 0) {
+					//if (rowsAffected > 0) {
 						MessageBox.Show($"Alle offenen Posten für Benutzer {_firstName} {_lastName} wurden als bezahlt markiert.", "Bezahlung erfolgreich", MessageBoxButtons.OK, MessageBoxIcon.Information);
-					}
-					else {
-						MessageBox.Show($"Keine offenen Posten für Benutzer {_firstName} {_lastName} gefunden.", "Keine offenen Posten", MessageBoxButtons.OK, MessageBoxIcon.Information);
-					}
+					//}
+					//else {
+					//	MessageBox.Show($"Keine offenen Posten für Benutzer {_firstName} {_lastName} gefunden.", "Keine offenen Posten", MessageBoxButtons.OK, MessageBoxIcon.Information);
+					//}
 					this.Close();
 				}
 			}

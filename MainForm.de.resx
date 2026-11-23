@@ -602,7 +602,7 @@
     <value>674, 25</value>
   </data>
   <data name="tbRfidId.Text" xml:space="preserve">
-    <value>Kein Chip erkannt</value>
+    <value>Kein Token erkannt</value>
   </data>
   <data name="labelRfidId.AutoSize" type="System.Boolean, mscorlib">
     <value>True</value>
