@@ -31,7 +31,7 @@ namespace NuF_User_Administration {
 				MessageBox.Show("Bitte geben Sie eine Beschreibung und einen Wert ein.", "Fehler", MessageBoxButtons.OK, MessageBoxIcon.Error);
 				return;
 			}
-			if (!decimal.TryParse(nudCost.Text, NumberStyles.Currency, CultureInfo.CurrentCulture, out decimal value)) {
+			if (!decimal.TryParse(nudCost.Text, NumberStyles.Currency, CultureInfo.CurrentCulture, out decimal value) || value <= 0) {
 				MessageBox.Show("Bitte geben Sie einen gültigen positiven Geldbetrag ein.", "Fehler", MessageBoxButtons.OK, MessageBoxIcon.Error);
 				return;
 			}
@@ -39,8 +39,9 @@ namespace NuF_User_Administration {
 			try {
 				using var conn = new SqlConnection(_connectionString);
 				conn.Open();
+				using var transaction = conn.BeginTransaction();
 				using (var cmdInsert = new SqlCommand("INSERT INTO Gerätenutzung (Vorname, Nachname, Gerätename, Endkosten, Notizen, Endzeit) " +
-													"VALUES (@FirstName, @LastName, @DeviceName, @Endkosten, @Description, @Endzeit)", conn)) {
+													"VALUES (@FirstName, @LastName, @DeviceName, @Endkosten, @Description, @Endzeit)", conn, transaction)) {
 					cmdInsert.Parameters.Add(new SqlParameter("@FirstName", SqlDbType.NVarChar, 100) { Value = _firstName });
 					cmdInsert.Parameters.Add(new SqlParameter("@LastName", SqlDbType.NVarChar, 100) { Value = _lastName });
 					cmdInsert.Parameters.Add(new SqlParameter("@DeviceName", SqlDbType.NVarChar, 100) { Value = "Sonstiges" }); // "Sonstiges" is the device name for miscellaneous costs
@@ -51,7 +52,7 @@ namespace NuF_User_Administration {
 				}
 				// If the action is buying credits, then adjust the user's credit level
 				if (string.Equals(_action, "Kaufkreditpunkte", StringComparison.OrdinalIgnoreCase)) {
-					using (var cmdUpdate = new SqlCommand("UPDATE Benutzer SET Kreditpunkte = @Kreditpunkte WHERE Vorname = @Vorname AND Nachname = @Nachname", conn)) {
+					using (var cmdUpdate = new SqlCommand("UPDATE Benutzer SET Kreditpunkte = @Kreditpunkte WHERE Vorname = @Vorname AND Nachname = @Nachname", conn, transaction)) {
 						cmdUpdate.Parameters.Add(new SqlParameter("@Vorname", SqlDbType.NVarChar, 100) { Value = _firstName });
 						cmdUpdate.Parameters.Add(new SqlParameter("@Nachname", SqlDbType.NVarChar, 100) { Value = _lastName });
 						cmdUpdate.Parameters.Add(new SqlParameter("@Kreditpunkte", SqlDbType.Int, 10) { Value = 10 }); // default is 10 credits
@@ -60,13 +61,14 @@ namespace NuF_User_Administration {
 				}
 				// If the action is buying an Abo, then adjust the expiry date of the Abo for this user
 				if (string.Equals(_action, "Kauf Abo (6 Monate)", StringComparison.OrdinalIgnoreCase)) {
-					using (var cmdUpdate = new SqlCommand("UPDATE Benutzer SET AboEndDatum = @AboEndDatum WHERE Vorname = @Vorname AND Nachname = @Nachname", conn)) {
+					using (var cmdUpdate = new SqlCommand("UPDATE Benutzer SET AboEndDatum = @AboEndDatum WHERE Vorname = @Vorname AND Nachname = @Nachname", conn, transaction)) {
 						cmdUpdate.Parameters.Add(new SqlParameter("@Vorname", SqlDbType.NVarChar, 100) { Value = _firstName });
 						cmdUpdate.Parameters.Add(new SqlParameter("@Nachname", SqlDbType.NVarChar, 100) { Value = _lastName });
 						cmdUpdate.Parameters.Add(new SqlParameter("@AboEndDatum", SqlDbType.DateTime) { Value = DateTime.Now.AddMonths(6) });
 						cmdUpdate.ExecuteNonQuery();
 					}
 				}
+				transaction.Commit();
 				this.Close();
 			}
 			catch (Exception ex) {

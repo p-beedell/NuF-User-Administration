@@ -1,4 +1,3 @@
-using System.Diagnostics;
 using System.Runtime.InteropServices;
 
 namespace NuF_User_Administration {
@@ -68,7 +67,7 @@ namespace NuF_User_Administration {
 				uid = cardUid;
 				return true;
 			}
-			status = "Kein RFID-Chip erkannt";
+			status = "Lege einen Chip auf das Lesegerät, um ein- oder auszuchecken.";
 			return false;
 		}
 
@@ -79,7 +78,6 @@ namespace NuF_User_Administration {
 			uint atrLength = (uint)atr.Length;
 
 			uint result = SCardStatus(_card, readerNames, ref readerNamesLength, out uint state, out _, atr, ref atrLength);
-			//Debug.WriteLine($"[RFID] SCardStatus result=0x{result:X8} state=0x{state:X8}");
 			return result == ScardSucceed && (state & ScardStatePresent) != 0;
 		}
 

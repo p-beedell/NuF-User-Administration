@@ -80,7 +80,7 @@ internal sealed class LanHttpListener : IDisposable {
 					new { error = "Use POST /api/parse." });
 				return;
 			}
-			if (!context.Request.ContentType?.StartsWith("application/json", StringComparison.OrdinalIgnoreCase) == true) {
+			if (context.Request.ContentType?.StartsWith("application/json", StringComparison.OrdinalIgnoreCase) != true) {
 				await WriteJsonAsync(context.Response, HttpStatusCode.UnsupportedMediaType,
 					new { error = "Content-Type must be application/json." });
 				return;

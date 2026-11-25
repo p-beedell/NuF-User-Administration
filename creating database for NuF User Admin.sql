@@ -29,7 +29,8 @@ CREATE TABLE Benutzer (
     Startdatum         DATE            CONSTRAINT Startdatum DEFAULT (GETDATE()) NOT NULL,
     Notizen            NVARCHAR (1000) NULL,
     Mitgliedschaftstyp NVARCHAR (100)  CONSTRAINT MitgliedschaftstypIstPflicht DEFAULT 'Keine Mitgliedschaft' NOT NULL,
-    CONSTRAINT BenutzerMitgliedschaftstypMussExistieren FOREIGN KEY (Mitgliedschaftstyp) REFERENCES Mitgliedschaftstypen (Mitgliedschaftstyp),
+    CONSTRAINT BenutzerMitgliedschaftstypMussExistieren FOREIGN KEY (Mitgliedschaftstyp) 
+        REFERENCES Mitgliedschaftstypen (Mitgliedschaftstyp) ON UPDATE CASCADE,
     TokenID            NVARCHAR (100)  NULL,
     LetzterBesuch      DATE NULL,
     AboEndDatum        DATE NULL,
@@ -56,21 +57,21 @@ CREATE TABLE Geräte (
     Verantwortliche      NVARCHAR (100)  DEFAULT 'k.A.' NOT NULL
 );
 
-INSERT  INTO Geräte (Gerätename, Beschreibung, Einführungspflicht, Verantwortliche)
-VALUES              ('Formatkreissäge', 'Megga Ding!', 'Ja', 'Alex'),
-                    ('Bandsäge', 'Sexy neu Bandsäger', 'Ja', 'Alex'),
-                    ('Hobelmaschine', 'Leider nur 40 cm breit', 'Ja', 'Benedikt'),
-                    ('Drechselbank', 'Alt aber noch gut!', 'Ja', 'Peter'),
-                    ('Frästisch', 'Nur mit vorsicht zu genießen', 'Ja', 'Peter'),
-                    ('Shaper', 'Traummaschine', 'Ja', 'Geronimo'),
-                    ('3D-Drücker', 'Die Zukunft von heute', 'Ja', 'Geronimo'),
-                    ('Laserschneider', 'Schneiden wie die Profis', 'Ja', 'Geronimo'),
-                    ('Drehmaschine', 'Für Metal-Fanatiker', 'Ja', 'Horst'),
-                    ('Fräsmaschine', 'Fräsmaschine für die Großen', 'Ja', 'Horst'),
-                    ('Bügelbandsäge', 'Schneiden leicht gemacht', 'Ja', 'Horst'),
-                    ('Schweißgerät', 'Lass die Funken sprühen!', 'Ja', 'Horst'),
-                    ('Räumlichkeit', 'Anwesenheit in den Workshops', 'Ja', 'Scout'),
-                    ('Sonstiges', 'Vorgesehen für die Erfassung zusätzlicher Kostenelemente', 'Nein', 'Scout');
+INSERT INTO Geräte (Gerätename, Beschreibung, Einführungspflicht, Verantwortliche)
+VALUES          ('Formatkreissäge', 'Megga Ding!', 'Ja', 'Alex'),
+                ('Bandsäge', 'Sexy neu Bandsäger', 'Ja', 'Alex'),
+                ('Hobelmaschine', 'Leider nur 40 cm breit', 'Ja', 'Benedikt'),
+                ('Drechselbank', 'Alt aber noch gut!', 'Ja', 'Peter'),
+                ('Frästisch', 'Nur mit vorsicht zu genießen', 'Ja', 'Peter'),
+                ('Shaper', 'Traummaschine', 'Ja', 'Geronimo'),
+                ('3D-Drücker', 'Die Zukunft von heute', 'Ja', 'Geronimo'),
+                ('Laserschneider', 'Schneiden wie die Profis', 'Ja', 'Geronimo'),
+                ('Drehmaschine', 'Für Metal-Fanatiker', 'Ja', 'Horst'),
+                ('Fräsmaschine', 'Fräsmaschine für die Großen', 'Ja', 'Horst'),
+                ('Bügelbandsäge', 'Schneiden leicht gemacht', 'Ja', 'Horst'),
+                ('Schweißgerät', 'Lass die Funken sprühen!', 'Ja', 'Horst'),
+                ('Räumlichkeit', 'Anwesenheit in den Workshops', 'Ja', 'Scout'),
+                ('Sonstiges', 'Vorgesehen für die Erfassung zusätzlicher Kostenelemente', 'Nein', 'Scout');
 -- drop table Geräte
 -- SELECT * FROM Geräte; 
 
@@ -81,8 +82,10 @@ CREATE TABLE Geräteschulung (
     Gerätename     NVARCHAR (100) CONSTRAINT GerätenameIstPflicht NOT NULL,
     Schulungsdatum DATE           DEFAULT (GETDATE()) NOT NULL,
     Ausbilder      NVARCHAR (100) DEFAULT 'k.A.' NOT NULL,
-    CONSTRAINT GeräteschulungBenutzerMussExistieren FOREIGN KEY (Vorname, Nachname) REFERENCES Benutzer (Vorname, Nachname),
-    CONSTRAINT GeräteschulungGerätenameMussExistieren FOREIGN KEY (Gerätename) REFERENCES Geräte (Gerätename),
+    CONSTRAINT GeräteschulungBenutzerMussExistieren FOREIGN KEY (Vorname, Nachname) 
+        REFERENCES Benutzer (Vorname, Nachname) ON UPDATE CASCADE,
+    CONSTRAINT GeräteschulungGerätenameMussExistieren FOREIGN KEY (Gerätename) 
+        REFERENCES Geräte (Gerätename) ON UPDATE CASCADE,
     CONSTRAINT GeräteschulungBenutzerUndGerätMussenEindeutig PRIMARY KEY (Vorname, Nachname, Gerätename)
 );
 /*
@@ -99,11 +102,12 @@ CREATE TABLE Gebühren (
     Beschreibung    NVARCHAR (1000) NULL,
     Kostenwert      DECIMAL (10,2)  NOT NULL,
     Kostenintervall INT             NOT NULL,
-    CONSTRAINT GebührenGerätenameMussExistieren FOREIGN KEY (Gerätename) REFERENCES Geräte (Gerätename)
+    CONSTRAINT GebührenGerätenameMussExistieren FOREIGN KEY (Gerätename) 
+        REFERENCES Geräte (Gerätename) ON UPDATE CASCADE
 );
 
-insert into Gebühren (Gebührname, Gerätename, Beschreibung, Kostenwert, Kostenintervall)
-    values ('Hallenzeit', 'Räumlichkeit', 'Zeit verbrauch in die Hallen: 2,50 Euro pro halbe Stunde', 2.50, 1),
+INSERT INTO Gebühren (Gebührname, Gerätename, Beschreibung, Kostenwert, Kostenintervall)
+    VALUES ('Hallenzeit', 'Räumlichkeit', 'Zeit verbrauch in die Hallen: 2,50 Euro pro halbe Stunde', 2.50, 1),
             ('Bandsägen', 'Bandsäge', 'Zeit am Bandsäge: 3,00 Euro pro 5 Minute', 3.00, 1),
             ('Formatkreissägen', 'Formatkreissäge', 'Zeit am Formatkreissäge: 3,00 Euro pro 5 Minuten', 3.00, 5),
             ('Holz fräsen', 'Frästisch', 'Zeit am fräsen: 3 Euro je 5 Minuten', 3.00, 5),
@@ -130,8 +134,10 @@ CREATE TABLE Gerätenutzung (
     Bezahlt         DATETIME2      NULL,
     Zahlungsmethode NVARCHAR (100) NULL,
     Notizen         NVARCHAR (1000) NULL,
-    CONSTRAINT GerätenutzungBenutzerMussExistieren FOREIGN KEY (Vorname, Nachname) REFERENCES Benutzer (Vorname, Nachname),
-    CONSTRAINT GerätenutzungGerätenameMussExistieren FOREIGN KEY (Gerätename) REFERENCES Geräte (Gerätename),
+    CONSTRAINT GerätenutzungBenutzerMussExistieren FOREIGN KEY (Vorname, Nachname) 
+        REFERENCES Benutzer (Vorname, Nachname) ON UPDATE CASCADE,
+    CONSTRAINT GerätenutzungGerätenameMussExistieren FOREIGN KEY (Gerätename) 
+        REFERENCES Geräte (Gerätename) ON UPDATE CASCADE,
     CONSTRAINT GerätenutzungEinträgeMüssenEindeutig PRIMARY KEY (Vorname, Nachname, Gerätename, Startzeit)
 );
 /*
@@ -142,17 +148,17 @@ select * from Gerätenutzung;
 */
 
 -- Opens the user session at NuF, sets his tokenId 
-go
-create PROCEDURE TokenZuordnen 
+GO
+CREATE PROCEDURE TokenZuordnen 
 @FirstName VARCHAR (100), @LastName VARCHAR (100), @TokenId VARCHAR(100)
-as
-begin
-    update Benutzer
-    set TokenID = @TokenId
-    where Vorname = @FirstName
-      and Nachname = @LastName;
-end;
-go
+AS
+BEGIN
+    UPDATE Benutzer
+    SET TokenID = @TokenId
+    WHERE Vorname = @FirstName
+      AND Nachname = @LastName;
+END;
+GO
 
 -- execute TokenZuordnen  'Fred', 'Blogs', 123;
 -- drop procedure TokenFreigeben
@@ -165,7 +171,7 @@ CREATE PROCEDURE IstBenutzerAufDemGerätZugelassen
 @Vorname VARCHAR (100), @Nachname VARCHAR (100), @DeviceName VARCHAR (100)
 AS
 BEGIN
-    SELECT count(*)
+    SELECT COUNT(*)
     FROM   Geräteschulung
     WHERE  Vorname = @Vorname
        AND Nachname = @Nachname
@@ -178,17 +184,17 @@ GO
 
 
 -- Insert a record of this user for this device in Gerätenutzung
-go
-create PROCEDURE GeräteNutzungStarten 
+GO
+CREATE PROCEDURE GeräteNutzungStarten 
 @TokenId VARCHAR(100), @Device VARCHAR(100)
-as
-begin
-    insert into Gerätenutzung (Vorname, Nachname, Gerätename)
-    select Vorname, Nachname, @Device
-    from Benutzer
-    where TokenID = @TokenId;
-end;
-go
+AS
+BEGIN
+    INSERT INTO Gerätenutzung (Vorname, Nachname, Gerätename)
+    SELECT Vorname, Nachname, @Device
+    FROM Benutzer
+    WHERE TokenID = @TokenId;
+END;
+GO
 
 -- execute GeräteNutzungStarten  '123', 'Formatkreissäge';
 -- drop PROCEDURE GeräteNutzungStarten
@@ -196,23 +202,23 @@ go
 
 
 -- Closes an open device usage and calculates the relevant costs for the user
-go
-create PROCEDURE GeräteNutzungBeenden 
+GO
+CREATE PROCEDURE GeräteNutzungBeenden 
 @TokenID VARCHAR(100), @DeviceName VARCHAR (100)
-as
-begin
-    update Gerätenutzung
-    set Endzeit = getdate(),
-        Endkosten = Kostenwert * (datediff(minute, Startzeit, getdate()) / Kostenintervall)
-    from Gerätenutzung
-    join Gebühren
-        on Gerätenutzung.Gerätename = Gebühren.Gerätename
-    join Benutzer
-        on Gerätenutzung.Vorname = Benutzer.Vorname
-        and Gerätenutzung.Nachname = Benutzer.Nachname
+AS
+BEGIN
+    UPDATE Gerätenutzung
+    SET Endzeit = GETDATE(),
+        ENDKOSTEN = KOSTENWERT * (DATEDIFF(MINUTE, Startzeit, GETDATE()) / Kostenintervall)
+    FROM Gerätenutzung
+    JOIN Gebühren
+        ON Gerätenutzung.Gerätename = Gebühren.Gerätename
+    JOIN Benutzer
+        ON Gerätenutzung.Vorname = Benutzer.Vorname
+        AND Gerätenutzung.Nachname = Benutzer.Nachname
     WHERE  TokenID = @TokenID
-           and Gerätenutzung.Gerätename = @DeviceName
-           and Endzeit is null;
+           AND Gerätenutzung.Gerätename = @DeviceName
+           AND Endzeit IS NULL;
 end;
 go
 
@@ -225,14 +231,14 @@ go
 go
 create PROCEDURE TokenFreigeben 
 @TokenId VARCHAR(100)
-as
-begin
-    update Benutzer
-    set TokenID = null,
-        LetzterBesuch = getdate()
-    where TokenId = @TokenId;
-end;
-go
+AS
+BEGIN
+    UPDATE Benutzer
+    SET TokenID = null,
+        LetzterBesuch = GETDATE()
+    WHERE TokenId = @TokenId;
+END;
+GO
 
 -- execute TokenFreigeben 123;
 -- drop procedure TokenFreigeben
@@ -245,7 +251,11 @@ RETURNS TABLE
 AS
 RETURN (
     SELECT Geräte.Gerätename, 
-        ISNULL(CASE WHEN CONVERT(DATE, Schulungsdatum) = '1900-01-01' THEN '' ELSE CONVERT(CHAR(10), Schulungsdatum, 104) END, '') as Schulungsdatum,
+        ISNULL(CASE 
+                    WHEN CONVERT(DATE, Schulungsdatum) = '1900-01-01' 
+                    THEN '' 
+                    ELSE CONVERT(CHAR(10), Schulungsdatum, 104) 
+               END, '') as Schulungsdatum,
         ISNULL(Ausbilder, '') as Ausbilder
     FROM Geräte 
     LEFT JOIN Geräteschulung

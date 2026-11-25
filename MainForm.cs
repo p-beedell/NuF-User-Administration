@@ -5,7 +5,6 @@ using System.Data;
 using System.Diagnostics;
 using System.Net;
 using System.Net.Mail;
-using System.Security.Cryptography;
 using System.Security.Principal;
 
 namespace NuF_User_Administration {
@@ -26,7 +25,10 @@ namespace NuF_User_Administration {
 		private LanHttpListener? _listener;
 		// RFID proximity reader for reading RFID tags
 		private RfidProximityReader? _rfidReader;
-		private string? _lastProcessedUid;
+        // Variable to hold the last processed RFID UID to avoid duplicate processing
+        private string? _lastProcessedUid;
+		// Device name used for the hall (Räumlichkeit) check-in/check-out
+		private const string HallDevice = "Räumlichkeit";
 		// Constructor for the form, initializes components and sets up the Load event handler
 		public MainForm() {
 			InitializeComponent();
@@ -49,8 +51,15 @@ namespace NuF_User_Administration {
 			SleepPrevention.AllowSleep();
 		}
 
-		// Timer tick event handler for RFID reading, updates the RFID ID textbox with the read UID or status message
-		private void rfidTimer_Tick(object? sender, EventArgs e) {
+        // Event handler for the Help button click event, opens the User Guide in Word
+        private void MainForm_HelpButtonClicked(object sender, System.ComponentModel.CancelEventArgs e) {
+            // open the User Guide in Word where it can be printed or saved as PDF
+            string outputPath = @".\Templates\UserGuide.docx";
+            Process.Start(new ProcessStartInfo(outputPath) { UseShellExecute = true });
+        }
+
+        // Timer tick event handler for RFID reading, updates the RFID ID textbox with the read UID or status message
+        private void rfidTimer_Tick(object? sender, EventArgs e) {
 			if (_rfidReader is null) {
 				return;
 			}
@@ -68,7 +77,8 @@ namespace NuF_User_Administration {
 			}
 		}
 
-		private void UserCheckinOrCheckout(string? tokenId) {
+        // Handle user check-in or check-out based on the RFID token ID, updating the UI and database accordingly
+        private void UserCheckinOrCheckout(string? tokenId) {
 			try {
 				if (string.IsNullOrEmpty(tokenId)) return;
 				// Check if the UID is associated with a user in the database
@@ -80,8 +90,8 @@ namespace NuF_User_Administration {
 						return; // no user selected, do nothing
 					}
 					else { // user selected but token unknown, assign token to user
-						if (!IsTheUserAllowedToUseTheDevice("Räumlichkeit")) {
-                            tbRfidId.Text = "Zugang verweigert";
+						if (!IsTheUserAllowedToUseTheDevice(HallDevice)) {
+                            tbRfidId.Text = "Zugang verweigert: Hat der Nutzer die obligatorische Einführung in unsere Workshops absolviert?";
                             tbRfidId.BackColor = Color.LightCoral; // Red for unknown token
                             return;
 						}
@@ -175,8 +185,8 @@ namespace NuF_User_Administration {
 						});
 				}
 				// If the device is "Räumlichkeit", we need to perform a check-in for the user and log the start time in the database
-				if (request.Device == "Räumlichkeit") {
-					AssignTokenToUser(request.TokenId ?? "");
+				if (request.Device == HallDevice) {
+					AssignTokenToUser(request.TokenId ?? "");					
 					AddUserWithTokenToList(_firstName, _lastName);
 				}
 				else { // For other devices, we just log the start time of the device usage in the database
@@ -224,7 +234,7 @@ namespace NuF_User_Administration {
 			var (fnResult, lnResult) = GetUserWithTokenDetails(request.TokenId ?? ""); // get firstName and lastName based on the tokenId
 			string firstName = fnResult ?? string.Empty;
 			string lastName = lnResult ?? string.Empty;
-			if (request.Device != "Räumlichkeit") {
+			if (request.Device != HallDevice) {
 				// Log the end time of the device useage in the database for this user
 				using var conn = new SqlConnection(_connectionString);
 				conn.Open();
@@ -250,7 +260,8 @@ namespace NuF_User_Administration {
 				});
 		}
 
-		private void AddUserWithTokenToList(string firstName, string lastName) {
+        #region List of user activity management logic
+        private void AddUserWithTokenToList(string firstName, string lastName) {
 			lbUsersWithTokens.Items.Add($"{firstName} {lastName}");
 		}
 
@@ -281,9 +292,10 @@ namespace NuF_User_Administration {
 		private void RemoveUserFromTokenList(string firstName, string lastName) {
 			lbUsersWithTokens.Items.Remove($"{firstName} {lastName}");
 		}
+        #endregion
 
-		// Dispose of the HTTP listener when the form is closed
-		protected override void OnFormClosed(FormClosedEventArgs e) {
+        // Dispose of the HTTP listener when the form is closed
+        protected override void OnFormClosed(FormClosedEventArgs e) {
 			_listener?.Dispose();
 			base.OnFormClosed(e);
 		}
@@ -327,8 +339,10 @@ namespace NuF_User_Administration {
 				if (!string.IsNullOrEmpty(deviceName)) {
 					try {
 						var imagePath = Path.Combine($"DeviceImages\\{deviceName}.png");
-						Bitmap bmp = new Bitmap(imagePath);
+						using var original = new Bitmap(imagePath);
+						var bmp = new Bitmap(original);
 						bmp.MakeTransparent(System.Drawing.Color.White);
+						pbDevice.Image?.Dispose();
 						pbDevice.Image = bmp;
 
 						// Add the tooltip text
@@ -584,10 +598,10 @@ namespace NuF_User_Administration {
 					}
 					else {  // action == "Update"
 						if (IsTheUserAllowedToUseTheDevice(deviceName)) {
-							pbDevice.BackColor = Color.Green;
+							pbDevice.BackColor = Color.LimeGreen;
 						}
 						else {
-							pbDevice.BackColor = Color.Red;
+							pbDevice.BackColor = Color.LightCoral;
 						}
 					}
 				}
@@ -659,7 +673,7 @@ namespace NuF_User_Administration {
 				cmd.ExecuteNonQuery();
 			}
 			// Start a hall use session for this user and log the start time in the database
-			using (var cmd = new SqlCommand("EXECUTE GeräteNutzungStarten @TokenId, Räumlichkeit", conn)) {
+			using (var cmd = new SqlCommand("EXECUTE GeräteNutzungStarten @TokenId, " + HallDevice, conn)) {
 				cmd.Parameters.Add(new SqlParameter("@TokenId", SqlDbType.NVarChar, 100) { Value = tokenId });
 				cmd.ExecuteNonQuery();
 			}
@@ -679,7 +693,7 @@ namespace NuF_User_Administration {
 				return;
 			}
 			// Stop booking time on the device 'Räumlichkeit' usage
-			using (var cmdExec = new SqlCommand("EXEC GeräteNutzungBeenden @TokenId, Räumlichkeit", conn)) {
+			using (var cmdExec = new SqlCommand("EXEC GeräteNutzungBeenden @TokenId, " + HallDevice, conn)) {
 				cmdExec.Parameters.Add(new SqlParameter("@TokenId", SqlDbType.NVarChar, 100) { Value = TokenId });
 				cmdExec.ExecuteNonQuery();
 			}
@@ -696,8 +710,8 @@ namespace NuF_User_Administration {
 				using (var dlg = new Bezahlung(_connectionString, firstName, lastName)) {
 					dlg.ShowDialog(this); // modal, this is owner
 				}
+				GetUserDetails(); // Refresh the user details in the form after payment
 			});
-			GetUserDetails(); // Refresh the user details in the form after payment
 		}
 
 		// Get the first and last name of the user associated with a given tokenId from the database
@@ -839,13 +853,6 @@ namespace NuF_User_Administration {
 			using (var dlg = new DataDirect(_connectionString)) {
 				dlg.ShowDialog(this); // modal, this is owner
 			}
-		}
-
-		// Event handler for the Help button click event, opens the User Guide in Word
-		private void MainForm_HelpButtonClicked(object sender, System.ComponentModel.CancelEventArgs e) {
-			// open the User Guide in Word where it can be printed or saved as PDF
-			string outputPath = @".\Templates\UserGuide.docx";
-			Process.Start(new ProcessStartInfo(outputPath) { UseShellExecute = true });
 		}
 		#endregion
 

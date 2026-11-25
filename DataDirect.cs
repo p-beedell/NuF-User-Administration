@@ -35,9 +35,12 @@ namespace NuF_User_Administration {
 				comboTables.SelectedIndex = 0;
 		}
 
+		// Quote a table name as a SQL identifier, escaping any closing bracket
+		private static string QuoteIdentifier(string name) => $"[{name.Replace("]", "]]")}]";
+
 		// Load the data from the selected table into the DataGridView.
 		private void LoadTableData(string tableName) {
-			var sql = $"SELECT * FROM [{tableName}]";
+			var sql = $"SELECT * FROM {QuoteIdentifier(tableName)}";
 
 			using var conn = new SqlConnection(_connectionString);
 			using var da = new SqlDataAdapter(sql, conn);
@@ -70,7 +73,7 @@ namespace NuF_User_Administration {
 			}
 
 			var tableName = comboTables.SelectedItem as string;
-			var sql = $"SELECT * FROM [{tableName}]";
+			var sql = $"SELECT * FROM {QuoteIdentifier(tableName!)}";
 			if (!(dataGridView.DataSource is DataTable dt)) {
 				MessageBox.Show("No changes to save or unexpected data source.", "Information", MessageBoxButtons.OK, MessageBoxIcon.Information);
 				return;
@@ -121,6 +124,7 @@ namespace NuF_User_Administration {
 		// Export the currently displayed data to a CSV file when the "Export" button is clicked
 		private void bExport_Click(object sender, EventArgs e) {
 			string CsvFpath = $"C:\\CsvExport\\{comboTables.SelectedItem as string}-{DateTime.Now:yyyyMMdd}.csv";
+			Directory.CreateDirectory(Path.GetDirectoryName(CsvFpath)!);
 			using (StreamWriter csvFileWriter = new StreamWriter(CsvFpath, false)) {
 				// Write column headers
 				string columnHeaderText = string.Join(",", dataGridView.Columns.Cast<DataGridViewColumn>().Select(column => column.HeaderText));
