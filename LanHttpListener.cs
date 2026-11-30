@@ -48,6 +48,7 @@ internal sealed class LanHttpListener : IDisposable {
 		}
 		_listener.Start();
 		_listenTask = ListenAsync();
+		_listenTask.ContinueWith(t => System.Diagnostics.Debug.WriteLine($"LanHttpListener stopped unexpectedly: {t.Exception}"), TaskContinuationOptions.OnlyOnFaulted);
 	}
 
 	// Stop the listener and wait for the listening task to complete
@@ -101,7 +102,9 @@ internal sealed class LanHttpListener : IDisposable {
 				return;
 			}
 			var request = JsonSerializer.Deserialize<ApiRequest>(json);
+			var stopwatch = System.Diagnostics.Stopwatch.StartNew();
 			var result = await _requestHandler(request!).ConfigureAwait(false);
+			System.Diagnostics.Debug.WriteLine($"API {request!.Action} for {request.Device} finished in {stopwatch.ElapsedMilliseconds} ms with {(int)result.StatusCode}");
 			await WriteJsonAsync(
 				context.Response,
 				result.StatusCode,
@@ -115,7 +118,8 @@ internal sealed class LanHttpListener : IDisposable {
 			await WriteJsonAsync(context.Response, HttpStatusCode.RequestTimeout,
 				new { error = "The request body was not completed within 10 seconds." });
 		}
-		catch (Exception) {
+		catch (Exception ex) {
+			System.Diagnostics.Debug.WriteLine($"LanHttpListener request failed: {ex}");
 			await WriteJsonAsync(context.Response, HttpStatusCode.InternalServerError,
 				new { error = "The request could not be processed." });
 		}

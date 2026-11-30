@@ -12,21 +12,18 @@ namespace NuF_User_Administration {
 		private readonly string _connectionString = GetConnectionString();
 		// Get the connection string from the configuration file, throw an exception if it's missing
 		private static string GetConnectionString() {
-			return ConfigurationManager.ConnectionStrings["NuFDatabase"]?.ConnectionString
-				?? throw new ConfigurationErrorsException("Missing connection string: NuFDatabase");
+			return ConfigurationManager.ConnectionStrings["NuFDatabase"]?.ConnectionString ?? throw new ConfigurationErrorsException("Missing connection string: NuFDatabase");
 		}
 		// Variables to hold the current user's first and last name for tracking purposes
 		private string _firstName = string.Empty; // Initialize firstName to an empty string
 		private string _lastName = string.Empty; // Initialize lastName to an empty string	
-												 // ToolTip for device picture boxes
 		private readonly ToolTip _deviceToolTip = new ToolTip();
-
 		// HTTP listener for LAN communication
 		private LanHttpListener? _listener;
 		// RFID proximity reader for reading RFID tags
 		private RfidProximityReader? _rfidReader;
-        // Variable to hold the last processed RFID UID to avoid duplicate processing
-        private string? _lastProcessedUid;
+		// Variable to hold the last processed RFID UID to avoid duplicate processing
+		private string? _lastProcessedUid;
 		// Device name used for the hall (Räumlichkeit) check-in/check-out
 		private const string HallDevice = "Räumlichkeit";
 		// Constructor for the form, initializes components and sets up the Load event handler
@@ -51,15 +48,15 @@ namespace NuF_User_Administration {
 			SleepPrevention.AllowSleep();
 		}
 
-        // Event handler for the Help button click event, opens the User Guide in Word
-        private void MainForm_HelpButtonClicked(object sender, System.ComponentModel.CancelEventArgs e) {
-            // open the User Guide in Word where it can be printed or saved as PDF
-            string outputPath = @".\Templates\UserGuide.docx";
-            Process.Start(new ProcessStartInfo(outputPath) { UseShellExecute = true });
-        }
+		// Event handler for the Help button click event, opens the User Guide in Word
+		private void MainForm_HelpButtonClicked(object sender, System.ComponentModel.CancelEventArgs e) {
+			// open the User Guide in Word where it can be printed or saved as PDF
+			string outputPath = @".\Templates\UserGuide.docx";
+			Process.Start(new ProcessStartInfo(outputPath) { UseShellExecute = true });
+		}
 
-        // Timer tick event handler for RFID reading, updates the RFID ID textbox with the read UID or status message
-        private void rfidTimer_Tick(object? sender, EventArgs e) {
+		// Timer tick event handler for RFID reading, updates the RFID ID textbox with the read UID or status message
+		private void rfidTimer_Tick(object? sender, EventArgs e) {
 			if (_rfidReader is null) {
 				return;
 			}
@@ -77,8 +74,8 @@ namespace NuF_User_Administration {
 			}
 		}
 
-        // Handle user check-in or check-out based on the RFID token ID, updating the UI and database accordingly
-        private void UserCheckinOrCheckout(string? tokenId) {
+		// Handle user check-in or check-out based on the RFID token ID, updating the UI and database accordingly
+		private void UserCheckinOrCheckout(string? tokenId) {
 			try {
 				if (string.IsNullOrEmpty(tokenId)) return;
 				// Check if the UID is associated with a user in the database
@@ -90,19 +87,20 @@ namespace NuF_User_Administration {
 						return; // no user selected, do nothing
 					}
 					else { // user selected but token unknown, assign token to user
-						if (!IsTheUserAllowedToUseTheDevice(HallDevice)) {
-                            tbRfidId.Text = "Zugang verweigert: Hat der Nutzer die obligatorische Einführung in unsere Workshops absolviert?";
-                            tbRfidId.BackColor = Color.LightCoral; // Red for unknown token
-                            return;
+						if (!IsTheUserAllowedToUseTheDevice(HallDevice, _firstName, _lastName)) {
+							tbRfidId.Text = "Zugang verweigert: Hat der Nutzer die obligatorische Einführung in unsere Workshops absolviert?";
+							tbRfidId.BackColor = Color.LightCoral; // Red for unknown token
+							return;
 						}
-						AssignTokenToUser(tokenId);
-                        AddUserWithTokenToList(_firstName, _lastName);
-                    }
-                }
+						if (AssignTokenToUser(tokenId)) {
+							AddUserWithTokenToList(_firstName, _lastName);
+						}
+					}
+				}
 				else { // user found, perform check-out
 					tbRfidId.Text = $"Token {tokenId} erkannt für {firstName} {lastName}";
 					tbRfidId.BackColor = Color.LimeGreen; // Green for known token
-					// perform the checkout for this user and log the end time in the database
+														  // perform the checkout for this user and log the end time in the database
 					ReleaseTokenAndEndSession(tokenId);
 				}
 			}
@@ -175,45 +173,38 @@ namespace NuF_User_Administration {
 		// Handle access request from the LAN HTTP listener, confirm or deny access based on the user's permissions and the device being accessed
 		private ApiResponse HandleAccessRequest(ApiRequest request) {
 			try {
-				if (!IsTheUserAllowedToUseTheDevice(request.Device ?? "")) {
+				// First check that this token ID is associated with a user
+				var (firstName, lastName) = GetUserWithTokenDetails(request.TokenId ?? ""); // this will get the firstName and lastName of the user with the tokenId
+				if (string.IsNullOrEmpty(firstName) || string.IsNullOrEmpty(lastName)) {
+					return new ApiResponse(
+						HttpStatusCode.BadRequest,
+						new { Aktion = $"Zugang verweigert - Token unbekannt" });
+				}
+				if (!IsTheUserAllowedToUseTheDevice(request.Device ?? "", firstName, lastName)) {
 					return new ApiResponse(
 						HttpStatusCode.Forbidden,
 						new {
 							Aktion = "Zugang verweigert",
-							Vorname = _firstName,
-							Nachname = _lastName,
+							Vorname = firstName,
+							Nachname = lastName,
 						});
 				}
-				// If the device is "Räumlichkeit", we need to perform a check-in for the user and log the start time in the database
-				if (request.Device == HallDevice) {
-					AssignTokenToUser(request.TokenId ?? "");					
-					AddUserWithTokenToList(_firstName, _lastName);
+				// Log the start time of the device useage in the database for this user
+				using var conn = new SqlConnection(_connectionString);
+				conn.Open();
+				using (var cmd = new SqlCommand("EXECUTE GeräteNutzungStarten @TokenId, @Device", conn)) {
+					cmd.Parameters.Add(new SqlParameter("@TokenId", SqlDbType.NVarChar, 100) { Value = request.TokenId });
+					cmd.Parameters.Add(new SqlParameter("@Device", SqlDbType.NVarChar, 100) { Value = request.Device });
+					cmd.ExecuteNonQuery();
 				}
-				else { // For other devices, we just log the start time of the device usage in the database
-					   // First check that this token ID is associated with a user
-					   var (firstName, lastName) = GetUserWithTokenDetails(request.TokenId ?? ""); // this will get the firstName and lastName of the user with the tokenId
-					   if (string.IsNullOrEmpty(firstName) || string.IsNullOrEmpty(lastName)) {
-						return new ApiResponse(
-							HttpStatusCode.BadRequest,
-							new { Aktion = $"Zugang verweigert - Token unbekannt" });
-					}
-					// Log the start time of the device useage in the database for this user
-					using var conn = new SqlConnection(_connectionString);
-					conn.Open();
-					using (var cmd = new SqlCommand("EXECUTE GeräteNutzungStarten @TokenId, @Device", conn)) {
-						cmd.Parameters.Add(new SqlParameter("@TokenId", SqlDbType.NVarChar, 100) { Value = request.TokenId });
-						cmd.Parameters.Add(new SqlParameter("@Device", SqlDbType.NVarChar, 100) { Value = request.Device });
-						cmd.ExecuteNonQuery();
-					}
-					DisplayUserWithDeviceUsage(_firstName, _lastName, request.Device ?? string.Empty);
-				}
+				DisplayUserWithDeviceUsage(firstName, lastName, request.Device ?? string.Empty);
 				// request is positively processed, send positive response back to the requestor (access device)
 				return new ApiResponse(
 					HttpStatusCode.OK,
 					new {
 						Aktion = "Zugang gestattet",
-						Vorname = _firstName,
-						Nachname = _lastName
+						Vorname = firstName,
+						Nachname = lastName
 					});
 			}
 			catch (Exception ex) {
@@ -222,34 +213,25 @@ namespace NuF_User_Administration {
 					HttpStatusCode.Forbidden,
 					new {
 						Aktion = "Zugang verweigert",
-						Vorname = _firstName,
-						Nachname = _lastName,
+						Error = ex.Message,
 					});
 			}
 		}
 
 		// Handle access termination from the LAN HTTP listener, log the end of access in the database and update the UI accordingly
 		private ApiResponse HandleAccessTermination(ApiRequest request) {
-			// If the device is "Räumlichkeit", we need to perform a check-out for the user and log the end time in the database
 			var (fnResult, lnResult) = GetUserWithTokenDetails(request.TokenId ?? ""); // get firstName and lastName based on the tokenId
 			string firstName = fnResult ?? string.Empty;
 			string lastName = lnResult ?? string.Empty;
-			if (request.Device != HallDevice) {
-				// Log the end time of the device useage in the database for this user
-				using var conn = new SqlConnection(_connectionString);
-				conn.Open();
-				using (var cmd = new SqlCommand("EXECUTE GeräteNutzungBeenden @TokenId, @Device", conn)) {
-					cmd.Parameters.Add(new SqlParameter("@TokenId", SqlDbType.NVarChar, 100) { Value = request.TokenId });
-					cmd.Parameters.Add(new SqlParameter("@Device", SqlDbType.NVarChar, 100) { Value = request.Device });
-					cmd.ExecuteNonQuery();
-				}
-				ReplaceDeviceUsageWithUser(firstName, lastName, request.Device ?? "");
+			// Log the end time of the device useage in the database for this user
+			using var conn = new SqlConnection(_connectionString);
+			conn.Open();
+			using (var cmd = new SqlCommand("EXECUTE GeräteNutzungBeenden @TokenId, @Device", conn)) {
+				cmd.Parameters.Add(new SqlParameter("@TokenId", SqlDbType.NVarChar, 100) { Value = request.TokenId });
+				cmd.Parameters.Add(new SqlParameter("@Device", SqlDbType.NVarChar, 100) { Value = request.Device });
+				cmd.ExecuteNonQuery();
 			}
-			else { // on leaving the hall...
-				RemoveUserFromTokenList(firstName, lastName);
-				// Start background processing
-				_ = Task.Run(() => ReleaseTokenAndEndSession(request.TokenId ?? ""));
-			}
+			RemoveDeviceUsageFromUser(firstName, lastName, request.Device ?? "");
 			// end the http session
 			return new ApiResponse(
 				HttpStatusCode.OK,
@@ -260,8 +242,8 @@ namespace NuF_User_Administration {
 				});
 		}
 
-        #region List of user activity management logic
-        private void AddUserWithTokenToList(string firstName, string lastName) {
+		#region List of user activity management logic
+		private void AddUserWithTokenToList(string firstName, string lastName) {
 			lbUsersWithTokens.Items.Add($"{firstName} {lastName}");
 		}
 
@@ -277,7 +259,7 @@ namespace NuF_User_Administration {
 			}
 		}
 
-		private void ReplaceDeviceUsageWithUser(string firstName, string lastName, string deviceName) {
+		private void RemoveDeviceUsageFromUser(string firstName, string lastName, string deviceName) {
 			var userName = $"{firstName} {lastName}".Trim();
 			var itemWithDevice = $"{userName} - {deviceName}";
 
@@ -292,10 +274,10 @@ namespace NuF_User_Administration {
 		private void RemoveUserFromTokenList(string firstName, string lastName) {
 			lbUsersWithTokens.Items.Remove($"{firstName} {lastName}");
 		}
-        #endregion
+		#endregion
 
-        // Dispose of the HTTP listener when the form is closed
-        protected override void OnFormClosed(FormClosedEventArgs e) {
+		// Dispose of the HTTP listener when the form is closed
+		protected override void OnFormClosed(FormClosedEventArgs e) {
 			_listener?.Dispose();
 			base.OnFormClosed(e);
 		}
@@ -326,9 +308,32 @@ namespace NuF_User_Administration {
 					bDataDirect.Visible = true; // Show the button for direct database access
 					bShowPayment.Visible = true; // Show the payment button
 				}
+				CheckForActiveUsers(); // Check for active users and update the ListBox
 			}
 			catch (Exception ex) {
 				MessageBox.Show($"Error loading tables: {ex.Message}", "Error", MessageBoxButtons.OK, MessageBoxIcon.Error);
+			}
+		}
+
+		// Check for users that currently have an assigned token and show them in the list
+		private void CheckForActiveUsers() {
+			lbUsersWithTokens.Items.Clear();
+
+			using var conn = new SqlConnection(_connectionString);
+			conn.Open();
+
+			const string sql = "SELECT Vorname, Nachname FROM Benutzer WHERE TokenId IS NOT NULL ORDER BY Nachname, Vorname";
+			using var cmd = new SqlCommand(sql, conn);
+			using var rdr = cmd.ExecuteReader();
+
+			while (rdr.Read()) {
+				var firstName = rdr["Vorname"]?.ToString() ?? string.Empty;
+				var lastName = rdr["Nachname"]?.ToString() ?? string.Empty;
+				var displayName = $"{firstName} {lastName}".Trim();
+
+				if (!string.IsNullOrWhiteSpace(displayName)) {
+					lbUsersWithTokens.Items.Add(displayName);
+				}
 			}
 		}
 
@@ -389,7 +394,7 @@ namespace NuF_User_Administration {
 			cbFirstName.AutoCompleteCustomSource = acFirstName;
 		}
 
-		// Fill the ComboBoxe with existing user last names for auto-complete
+		// Fill the ComboBox with existing user last names for auto-complete
 		private void FillListOfExistingUserLastNames() {
 			var acLastName = new AutoCompleteStringCollection();
 			using var conn = new SqlConnection(_connectionString);
@@ -482,9 +487,9 @@ namespace NuF_User_Administration {
 
 		// Get user details and populate the form fields
 		private void GetUserDetails() {
-            // check if a user is currently selected
-            if (string.IsNullOrEmpty(_firstName) || string.IsNullOrEmpty(_lastName)) return;
-            using var conn = new SqlConnection(_connectionString);
+			// check if a user is currently selected
+			if (string.IsNullOrEmpty(_firstName) || string.IsNullOrEmpty(_lastName)) return;
+			using var conn = new SqlConnection(_connectionString);
 			conn.Open();
 			using var cmd = new SqlCommand("SELECT Vorname, Nachname, Email, Telefon, PLZ, Startdatum, Mitgliedschaftstyp, Notizen, Kreditpunkte, AboEndDatum " +
 				"FROM Benutzer WHERE Vorname = @Vorname AND Nachname = @Nachname", conn);
@@ -597,7 +602,7 @@ namespace NuF_User_Administration {
 						pbDevice.BackColor = Color.White;
 					}
 					else {  // action == "Update"
-						if (IsTheUserAllowedToUseTheDevice(deviceName)) {
+						if (IsTheUserAllowedToUseTheDevice(deviceName, _firstName, _lastName)) {
 							pbDevice.BackColor = Color.LimeGreen;
 						}
 						else {
@@ -609,12 +614,12 @@ namespace NuF_User_Administration {
 		}
 
 		// Check if the user is allowed to use the device by calling the stored procedure IstBenutzerAufDemGerätZugelassen
-		private bool IsTheUserAllowedToUseTheDevice(string deviceName) {
+		private bool IsTheUserAllowedToUseTheDevice(string deviceName, string firstName, string lastName) {
 			using var conn = new SqlConnection(_connectionString);
 			conn.Open();
 			using var cmd = new SqlCommand("EXEC IstBenutzerAufDemGerätZugelassen @Vorname, @Nachname, @Gerätename", conn);
-			cmd.Parameters.Add(new SqlParameter("@Vorname", SqlDbType.NVarChar, 256) { Value = _firstName });
-			cmd.Parameters.Add(new SqlParameter("@Nachname", SqlDbType.NVarChar, 256) { Value = _lastName });
+			cmd.Parameters.Add(new SqlParameter("@Vorname", SqlDbType.NVarChar, 256) { Value = firstName });
+			cmd.Parameters.Add(new SqlParameter("@Nachname", SqlDbType.NVarChar, 256) { Value = lastName });
 			cmd.Parameters.Add(new SqlParameter("@Gerätename", SqlDbType.NVarChar, 256) { Value = deviceName });
 			var result = cmd.ExecuteScalar();
 			if (result != null && result != DBNull.Value) {
@@ -635,7 +640,7 @@ namespace NuF_User_Administration {
 			// check if the user exists in the database
 			if (!UserExists()) return;
 			// check if the user is already allowed to use the device
-			if (IsTheUserAllowedToUseTheDevice(deviceName)) return;
+			if (IsTheUserAllowedToUseTheDevice(deviceName, _firstName, _lastName)) return;
 
 			AddUserToPermittedUsers(deviceName);
 		}
@@ -651,8 +656,8 @@ namespace NuF_User_Administration {
 		}
 
 		// Assign the token to the user and start a hall use session for this user, logging the start time in the database
-		private void AssignTokenToUser(string tokenId) {
-			if (string.IsNullOrEmpty(_firstName) || string.IsNullOrEmpty(_lastName)) return; // no user selected
+		private bool AssignTokenToUser(string tokenId) {
+			if (string.IsNullOrEmpty(_firstName) || string.IsNullOrEmpty(_lastName)) return false; // no user selected
 			using var conn = new SqlConnection(_connectionString);
 			conn.Open();
 			// Check if the current user is already assigned a token, if so, return without doing anything
@@ -662,7 +667,8 @@ namespace NuF_User_Administration {
 				var userCount = cmdCheck.ExecuteScalar();
 				if (userCount != null && userCount != DBNull.Value && Convert.ToInt32(userCount) > 0) {
 					tbRfidId.Text = $"Benutzer '{_firstName} {_lastName}' hat bereits einen zugeordneten Token.";
-					return; // User already has a token assigned, do not assign another one
+					tbRfidId.BackColor = Color.LightCoral;
+					return false; // User already has a token assigned, do not assign another one
 				}
 			}
 			// Update the user record in the database with the tokenId
@@ -677,13 +683,14 @@ namespace NuF_User_Administration {
 				cmd.Parameters.Add(new SqlParameter("@TokenId", SqlDbType.NVarChar, 100) { Value = tokenId });
 				cmd.ExecuteNonQuery();
 			}
-            tbRfidId.Text = $"Token {tokenId} zugewiesen an {_firstName} {_lastName}";
-            tbRfidId.BackColor = Color.LimeGreen; // Green for known token
-        }
+			tbRfidId.Text = $"Token {tokenId} zugewiesen an {_firstName} {_lastName}";
+			tbRfidId.BackColor = Color.LimeGreen; // Green for known token
+			return true;
+		}
 
-        // the user has returned his token to the reception desk. The system should log this event in the database and
-        // calculate all the relevant costs for this user
-        private void ReleaseTokenAndEndSession(string TokenId) {
+		// the user has returned his token to the reception desk. The system should log this event in the database and
+		// calculate all the relevant costs for this user
+		private void ReleaseTokenAndEndSession(string TokenId) {
 			using var conn = new SqlConnection(_connectionString);
 			conn.Open();
 			// Get the user's first and last name based on the tokenId

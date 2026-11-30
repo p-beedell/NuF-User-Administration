@@ -109,7 +109,6 @@ void sendRequest(const String& aktion, const String& geraet, const String& token
 	String body = "{\"Aktion\":\"" + aktion + "\",\"Gerät\":\"" + geraet + "\",\"TokenId\":\"" + tokenId + "\"}";
 	Serial.println("HTTP POST");
 	Serial.println(body);
-	//showMessage("Zugang", "Anfrage wird gesendet...");
 
 	HTTPClient http;
 	http.begin(HOST_URL);
@@ -125,10 +124,6 @@ void sendRequest(const String& aktion, const String& geraet, const String& token
 		drawSmiley(approved);
 		accessDenied = !approved;
 	}
-	else {
-		//showMessage(title, response);
-	}
-	responseHoldUntil = (aktion == "Zugangsanfrage" && !approved) ? 0 : millis() + 5000;
 	shownSeconds = -1;
 	Serial.println(title);
 	Serial.println(response);
@@ -146,7 +141,7 @@ void updateTimer() {
 	display.setTextSize(1);
 	display.setTextColor(SSD1306_WHITE);
 	display.setCursor(0, 0);
-	display.println("Zeit auf Leser");
+	display.println("Zeit auf's Geraet");
 	display.setTextSize(3);
 	display.setCursor(0, 22);
 	display.print(buf);
@@ -201,13 +196,11 @@ void setup() {
 	mfrc522.PCD_Init();
 
 	connectWifi();
-	//showMessage("Bereit", "Karte auflegen");
 }
 
 void loop() {
 	if (WiFi.status() != WL_CONNECTED) {
 		connectWifi();
-		//showMessage("Bereit", "Karte auflegen");
 	}
 
 	if (mfrc522.PICC_IsNewCardPresent() && mfrc522.PICC_ReadCardSerial()) {
@@ -231,11 +224,12 @@ void loop() {
 			mfrc522.PICC_HaltA();
 		}
 		else if (millis() - lastCardSeen > CARD_REMOVED_TIMEOUT_MS) {
-			sendRequest("Zugangsbeendigung", BuZ_DEVICE, lastUid);
+			if (!accessDenied) {
+				sendRequest("Zugangsbeendigung", BuZ_DEVICE, lastUid);
+			}
 			digitalWrite(LED_GREEN_PIN, LOW);
 			accessDenied = false;
 			lastUid = "";
-			//showMessage("Bereit", "Karte auflegen");
 		}
 	}
 
