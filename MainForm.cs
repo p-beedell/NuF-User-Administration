@@ -161,6 +161,8 @@ namespace NuF_User_Administration {
 				case "Zugangsbeendigung":
 					ApiResponse terminationResponse = HandleAccessTermination(request);
 					return terminationResponse;
+				case "Jobbuchung":
+					return HandleJobBooking(request);
 				default:
 					return new ApiResponse(
 						HttpStatusCode.BadRequest,
@@ -215,6 +217,50 @@ namespace NuF_User_Administration {
 						Aktion = "Zugang verweigert",
 						Error = ex.Message,
 					});
+			}
+		}
+
+		// Store the jobs entered for this token as one open cost row in Gerätenutzung, details in Notizen
+		private ApiResponse HandleJobBooking(ApiRequest request) {
+			if (request.Jobs is null || request.Jobs.Count == 0) {
+				return new ApiResponse(
+					HttpStatusCode.BadRequest,
+					new { error = "No jobs were supplied." });
+			}
+			if (request.Jobs.Any(job => string.IsNullOrWhiteSpace(job.Description) || job.Minutes <= 0 || job.Rate < 0)) {
+				return new ApiResponse(
+					HttpStatusCode.BadRequest,
+					new { error = "Each job needs a description, a positive duration and a valid rate." });
+			}
+			try {
+				var notes = string.Join("; ", request.Jobs.Select(job => $"{job.Description!.Trim()}: {job.Minutes} Min. x {job.Rate} = {job.Minutes * job.Rate}"));
+				if (notes.Length > 1000) {
+					notes = notes[..1000];
+				}
+				var total = request.Jobs.Sum(job => job.Minutes * job.Rate);
+				using var conn = new SqlConnection(_connectionString);
+				conn.Open();
+				using var cmd = new SqlCommand(
+					"INSERT INTO Gerätenutzung (Vorname, Nachname, Gerätename, Startzeit, Endzeit, Endkosten, Notizen) " +
+					"SELECT Vorname, Nachname, @Device, GETDATE(), GETDATE(), @Total, @Notes FROM Benutzer WHERE TokenID = @TokenId",
+					conn);
+				cmd.Parameters.Add(new SqlParameter("@TokenId", SqlDbType.NVarChar, 100) { Value = request.TokenId });
+				cmd.Parameters.Add(new SqlParameter("@Device", SqlDbType.NVarChar, 100) { Value = request.Device });
+				cmd.Parameters.Add(new SqlParameter("@Total", SqlDbType.Decimal) { Value = total, Precision = 10, Scale = 2 });
+				cmd.Parameters.Add(new SqlParameter("@Notes", SqlDbType.NVarChar, 1000) { Value = notes });
+				if (cmd.ExecuteNonQuery() == 0) {
+					return new ApiResponse(
+						HttpStatusCode.BadRequest,
+						new { error = "Token-ID ist keinem Benutzer zugeordnet." });
+				}
+				return new ApiResponse(
+					HttpStatusCode.OK,
+					new { Aktion = "Arbeiten gespeichert", Anzahl = request.Jobs.Count, Kosten = total });
+			}
+			catch (Exception ex) {
+				return new ApiResponse(
+					HttpStatusCode.InternalServerError,
+					new { error = $"Jobs could not be saved: {ex.Message}" });
 			}
 		}
 

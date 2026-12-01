@@ -14,6 +14,7 @@
 
   <ItemGroup>
     <Compile Remove="Properties\**" />
+    <Compile Remove="NuF Job Erfassung\**" />
     <EmbeddedResource Remove="Properties\**" />
     <None Remove="Properties\**" />
   </ItemGroup>
@@ -89,6 +90,9 @@
   <ItemGroup>
     <Folder Include="Properties\" />
     <Folder Include="Templates\" />
+  </ItemGroup>
+  <ItemGroup>
+    <None Include="NuF Job Erfassung\NuF Job Erfassung.csproj" />
   </ItemGroup>
 
 </Project>

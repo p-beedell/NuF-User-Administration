@@ -115,11 +115,10 @@ namespace NuF_User_Administration {
 					if (!aboEndDatum.HasValue || aboEndDatum.Value < DateTime.Now) return (false, string.Empty); // no valid Abo, return with false
 				}
 				var paymentNotes = $"Die Gebühr in Höhe von {chargeInEuro} € für die Nutzung des Saals wird durch das Abo abgedeckt.";
-				using (var cmdUpdateCosts = new SqlCommand("UPDATE Gerätenutzung SET Bezahlt = GETDATE(), Zahlungsmethode = 'Abo', Notizen = @PaymentNotes " +
+				using (var cmdUpdateCosts = new SqlCommand("UPDATE Gerätenutzung SET Bezahlt = GETDATE(), Zahlungsmethode = 'Abo' " +
 					"WHERE Endzeit IS NOT NULL AND Endkosten IS NOT NULL AND Bezahlt IS NULL AND Vorname = @firstname AND Nachname = @lastname AND Gerätename = @Device", conn)) {
 					cmdUpdateCosts.Parameters.Add(new SqlParameter("@FirstName", SqlDbType.NVarChar, 100) { Value = _firstName });
 					cmdUpdateCosts.Parameters.Add(new SqlParameter("@LastName", SqlDbType.NVarChar, 100) { Value = _lastName });
-					cmdUpdateCosts.Parameters.Add(new SqlParameter("@PaymentNotes", SqlDbType.NVarChar, 256) { Value = paymentNotes });
 					cmdUpdateCosts.Parameters.Add(new SqlParameter("@Device", SqlDbType.NVarChar, 100) { Value = HallDevice });
 					cmdUpdateCosts.ExecuteNonQuery();
 				}
@@ -152,11 +151,10 @@ namespace NuF_User_Administration {
 					cmdUpdateUser.ExecuteNonQuery();
 				}
 				var paymentNotes = $"Die Gebühr in Höhe von {chargeInEuro} € für die Nutzung des Saals wird durch Guthabenpunkten abgedeckt.";
-				using (var cmdUpdateCosts = new SqlCommand("UPDATE Gerätenutzung SET Bezahlt = GETDATE(), Zahlungsmethode = 'Kreditpunkte', Notizen = @PaymentNotes " +
+				using (var cmdUpdateCosts = new SqlCommand("UPDATE Gerätenutzung SET Bezahlt = GETDATE(), Zahlungsmethode = 'Kreditpunkte' " +
 					"WHERE Endzeit IS NOT NULL AND Endkosten IS NOT NULL AND Bezahlt IS NULL AND Vorname = @firstname AND Nachname = @lastname AND Gerätename = @Device", conn)) {
 					cmdUpdateCosts.Parameters.Add(new SqlParameter("@FirstName", SqlDbType.NVarChar, 100) { Value = _firstName });
 					cmdUpdateCosts.Parameters.Add(new SqlParameter("@LastName", SqlDbType.NVarChar, 100) { Value = _lastName });
-					cmdUpdateCosts.Parameters.Add(new SqlParameter("@PaymentNotes", SqlDbType.NVarChar, 256) { Value = paymentNotes });
 					cmdUpdateCosts.Parameters.Add(new SqlParameter("@Device", SqlDbType.NVarChar, 100) { Value = HallDevice });
 					cmdUpdateCosts.ExecuteNonQuery();
 				}

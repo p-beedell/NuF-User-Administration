@@ -147,6 +147,7 @@ insert into Gerätenutzung (Vorname, Nachname, Gerätename)
 select * from Gerätenutzung;
 */
 
+
 -- Opens the user session at NuF, sets his tokenId 
 GO
 CREATE PROCEDURE TokenZuordnen 

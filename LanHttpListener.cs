@@ -15,6 +15,24 @@ internal sealed class ApiRequest {
 
 	[JsonPropertyName("TokenId")]
 	public string? TokenId { get; set; }
+
+	[JsonPropertyName("Jobs")]
+	public List<JobEntry>? Jobs { get; set; }
+}
+
+// Represents one job entered on the job terminal
+internal sealed class JobEntry {
+	[JsonPropertyName("description")]
+	public string? Description { get; set; }
+
+	[JsonPropertyName("minutes")]
+	public decimal Minutes { get; set; }
+
+	[JsonPropertyName("rate")]
+	public decimal Rate { get; set; }
+
+	[JsonPropertyName("cost")]
+	public decimal Cost { get; set; }
 }
 
 // Represents an API response with a status code and a body
