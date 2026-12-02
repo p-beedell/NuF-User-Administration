@@ -265,7 +265,19 @@
     <value>2, 2, 2, 2</value>
   </data>
   <data name="lbMembership.Size" type="System.Drawing.Size, System.Drawing">
-    <value>153, 38</value>
+    <value>152, 21</value>
+  </data>
+  <data name="gbGeräte.Location" type="System.Drawing.Point, System.Drawing">
+    <value>11, 259</value>
+  </data>
+  <data name="gbGeräte.Margin" type="System.Windows.Forms.Padding, System.Windows.Forms">
+    <value>2, 2, 2, 2</value>
+  </data>
+  <data name="gbGeräte.Padding" type="System.Windows.Forms.Padding, System.Windows.Forms">
+    <value>2, 2, 2, 2</value>
+  </data>
+  <data name="gbGeräte.Size" type="System.Drawing.Size, System.Drawing">
+    <value>451, 135</value>
   </data>
   <assembly alias="System.Windows.Forms" name="System.Windows.Forms, Culture=neutral, PublicKeyToken=b77a5c561934e089" />
   <data name="pictureBox11.ImeMode" type="System.Windows.Forms.ImeMode, System.Windows.Forms">
@@ -424,18 +436,6 @@
   <data name="pbFormatkreissäge.Size" type="System.Drawing.Size, System.Drawing">
     <value>56, 53</value>
   </data>
-  <data name="gbGeräte.Location" type="System.Drawing.Point, System.Drawing">
-    <value>11, 259</value>
-  </data>
-  <data name="gbGeräte.Margin" type="System.Windows.Forms.Padding, System.Windows.Forms">
-    <value>2, 2, 2, 2</value>
-  </data>
-  <data name="gbGeräte.Padding" type="System.Windows.Forms.Padding, System.Windows.Forms">
-    <value>2, 2, 2, 2</value>
-  </data>
-  <data name="gbGeräte.Size" type="System.Drawing.Size, System.Drawing">
-    <value>451, 135</value>
-  </data>
   <data name="cbNewsletter.Location" type="System.Drawing.Point, System.Drawing">
     <value>291, 76</value>
   </data>
@@ -472,18 +472,6 @@
   <data name="bDataDirect.Size" type="System.Drawing.Size, System.Drawing">
     <value>101, 28</value>
   </data>
-  <data name="lbUsersWithTokens.Font" type="System.Drawing.Font, System.Drawing">
-    <value>Segoe UI, 10pt</value>
-  </data>
-  <data name="lbUsersWithTokens.Location" type="System.Drawing.Point, System.Drawing">
-    <value>2, 20</value>
-  </data>
-  <data name="lbUsersWithTokens.Margin" type="System.Windows.Forms.Padding, System.Windows.Forms">
-    <value>2, 2, 2, 2</value>
-  </data>
-  <data name="lbUsersWithTokens.Size" type="System.Drawing.Size, System.Drawing">
-    <value>217, 430</value>
-  </data>
   <data name="groupBox1.Location" type="System.Drawing.Point, System.Drawing">
     <value>467, 7</value>
   </data>
@@ -495,6 +483,18 @@
   </data>
   <data name="groupBox1.Size" type="System.Drawing.Size, System.Drawing">
     <value>221, 452</value>
+  </data>
+  <data name="lbUsersWithTokens.Font" type="System.Drawing.Font, System.Drawing">
+    <value>Segoe UI, 10pt</value>
+  </data>
+  <data name="lbUsersWithTokens.Location" type="System.Drawing.Point, System.Drawing">
+    <value>2, 20</value>
+  </data>
+  <data name="lbUsersWithTokens.Margin" type="System.Windows.Forms.Padding, System.Windows.Forms">
+    <value>2, 2, 2, 2</value>
+  </data>
+  <data name="lbUsersWithTokens.Size" type="System.Drawing.Size, System.Drawing">
+    <value>217, 430</value>
   </data>
   <data name="bPrint.Location" type="System.Drawing.Point, System.Drawing">
     <value>390, 70</value>
@@ -599,7 +599,7 @@
     <value>12, 465</value>
   </data>
   <data name="tbRfidId.Size" type="System.Drawing.Size, System.Drawing">
-    <value>674, 25</value>
+    <value>676, 25</value>
   </data>
   <data name="tbRfidId.Text" xml:space="preserve">
     <value>Kein Token erkannt</value>

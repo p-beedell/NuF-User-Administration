@@ -233,7 +233,10 @@ namespace NuF_User_Administration {
 					new { error = "Each job needs a description, a positive duration and a valid rate." });
 			}
 			try {
-				var notes = string.Join("; ", request.Jobs.Select(job => $"{job.Description!.Trim()}: {job.Minutes} Min. x {job.Rate} = {job.Minutes * job.Rate}"));
+                var (fnResult, lnResult) = GetUserWithTokenDetails(request.TokenId ?? ""); // get firstName and lastName based on the tokenId
+                string firstName = fnResult ?? string.Empty;
+                string lastName = lnResult ?? string.Empty;
+                var notes = string.Join("; ", request.Jobs.Select(job => $"{job.Description!.Trim()}: {job.Minutes} Min. x {job.Rate} = {job.Minutes * job.Rate}"));
 				if (notes.Length > 1000) {
 					notes = notes[..1000];
 				}
@@ -241,19 +244,22 @@ namespace NuF_User_Administration {
 				using var conn = new SqlConnection(_connectionString);
 				conn.Open();
 				using var cmd = new SqlCommand(
-					"INSERT INTO Gerätenutzung (Vorname, Nachname, Gerätename, Startzeit, Endzeit, Endkosten, Notizen) " +
-					"SELECT Vorname, Nachname, @Device, GETDATE(), GETDATE(), @Total, @Notes FROM Benutzer WHERE TokenID = @TokenId",
+					"UPDATE Gerätenutzung SET Endzeit = GETDATE(), Endkosten = @Total, Notizen = @Notes " +
+					"WHERE Vorname = @Vorname AND Nachname = @Nachname AND @Device = @Device " +
+					"AND Endzeit IS NULL AND Bezahlt IS NULL",
 					conn);
-				cmd.Parameters.Add(new SqlParameter("@TokenId", SqlDbType.NVarChar, 100) { Value = request.TokenId });
+				cmd.Parameters.Add(new SqlParameter("@Vorname", SqlDbType.NVarChar, 100) { Value = firstName });
+				cmd.Parameters.Add(new SqlParameter("@Nachname", SqlDbType.NVarChar, 100) { Value = lastName });	
 				cmd.Parameters.Add(new SqlParameter("@Device", SqlDbType.NVarChar, 100) { Value = request.Device });
 				cmd.Parameters.Add(new SqlParameter("@Total", SqlDbType.Decimal) { Value = total, Precision = 10, Scale = 2 });
 				cmd.Parameters.Add(new SqlParameter("@Notes", SqlDbType.NVarChar, 1000) { Value = notes });
-				if (cmd.ExecuteNonQuery() == 0) {
-					return new ApiResponse(
-						HttpStatusCode.BadRequest,
-						new { error = "Token-ID ist keinem Benutzer zugeordnet." });
-				}
-				return new ApiResponse(
+				//if (cmd.ExecuteNonQuery() == 0) {
+				//	return new ApiResponse(
+				//		HttpStatusCode.BadRequest,
+				//		new { error = "Token-ID ist keinem Benutzer zugeordnet." });
+				//}
+                RemoveDeviceUsageFromUser(firstName, lastName, request.Device ?? "");
+                return new ApiResponse(
 					HttpStatusCode.OK,
 					new { Aktion = "Arbeiten gespeichert", Anzahl = request.Jobs.Count, Kosten = total });
 			}
