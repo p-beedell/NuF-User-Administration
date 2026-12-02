@@ -8,10 +8,15 @@
     <UseWindowsForms>true</UseWindowsForms>
     <ImplicitUsings>enable</ImplicitUsings>
     <ForceDesignerDpiUnaware>true</ForceDesignerDpiUnaware>
+    <ApplicationIcon>BuzUserAdministration.ico</ApplicationIcon>
   </PropertyGroup>
 
   <ItemGroup>
     <Compile Include="..\RfidPcscReader.cs" Link="RfidPcscReader.cs" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Content Include="BuzUserAdministration.ico" />
   </ItemGroup>
 
   <ItemGroup>

@@ -1,5 +1,6 @@
+using System.Diagnostics;
 using System.Net;
-using System.Net.Http.Json;
+using System.Text;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 
@@ -42,8 +43,12 @@ internal sealed class BuzClient : IDisposable {
 
     private async Task<ApiResult> SendAsync(ApiRequest request) {
         try {
-            using var response = await _http.PostAsJsonAsync(_url, request).ConfigureAwait(true);
+            Debug.Print(request.ToString());
+            var json = JsonSerializer.Serialize(request, JsonSerializerOptions.Web);
+            using var content = new StringContent(json, Encoding.UTF8, "application/json");
+            using var response = await _http.PostAsync(_url, content).ConfigureAwait(true);
             var body = await response.Content.ReadAsStringAsync().ConfigureAwait(true);
+            Debug.Print(response.ToString());
             return new ApiResult(response.StatusCode, body);
         }
         catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException) {

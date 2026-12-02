@@ -6,6 +6,7 @@ using System.Diagnostics;
 using System.Net;
 using System.Net.Mail;
 using System.Security.Principal;
+using System.Text;
 
 namespace NuF_User_Administration {
 	public partial class MainForm : Form {
@@ -26,15 +27,25 @@ namespace NuF_User_Administration {
 		private string? _lastProcessedUid;
 		// Device name used for the hall (Räumlichkeit) check-in/check-out
 		private const string HallDevice = "Räumlichkeit";
+		// Token reader mode from configuration: "Internal" (PC/SC reader, default) or "Usb" (keyboard-emulating reader)
+		private readonly bool _useUsbReader = string.Equals(ConfigurationManager.AppSettings["TokenReaderMode"], "Usb", StringComparison.OrdinalIgnoreCase);
+		// Characters typed by a USB reader until the terminating Enter
+		private readonly StringBuilder _usbBuffer = new();
 		// Constructor for the form, initializes components and sets up the Load event handler
 		public MainForm() {
 			InitializeComponent();
-			try {
-				_rfidReader = new RfidProximityReader();
-				rfidTimer.Start();
+			if (_useUsbReader) {
+				KeyPreview = true;
+				KeyPress += MainForm_UsbKeyPress;
 			}
-			catch (Exception ex) {
-				tbRfidId.Text = ex.Message;
+			else {
+				try {
+					_rfidReader = new RfidProximityReader();
+					rfidTimer.Start();
+				}
+				catch (Exception ex) {
+					tbRfidId.Text = ex.Message;
+				}
 			}
 			Load += MainForm_Load; // Load table list after initialization
 			Shown += MainForm_Shown; // Start the HTTP listener after the form is shown
@@ -53,6 +64,25 @@ namespace NuF_User_Administration {
 			// open the User Guide in Word where it can be printed or saved as PDF
 			string outputPath = @".\Templates\UserGuide.docx";
 			Process.Start(new ProcessStartInfo(outputPath) { UseShellExecute = true });
+		}
+
+		// Collects the characters of a keyboard-emulating USB reader; Enter ends the token. Keys typed into editable fields are left alone.
+		private void MainForm_UsbKeyPress(object? sender, KeyPressEventArgs e) {
+			if (ActiveControl is TextBoxBase { ReadOnly: false } or ComboBox) {
+				return;
+			}
+			e.Handled = true;
+			if (e.KeyChar == '\r') {
+				var tokenId = _usbBuffer.ToString().Trim();
+				_usbBuffer.Clear();
+				if (tokenId.Length > 0) {
+					tbRfidId.Text = tokenId;
+					UserCheckinOrCheckout(tokenId);
+				}
+			}
+			else if (!char.IsControl(e.KeyChar)) {
+				_usbBuffer.Append(e.KeyChar);
+			}
 		}
 
 		// Timer tick event handler for RFID reading, updates the RFID ID textbox with the read UID or status message

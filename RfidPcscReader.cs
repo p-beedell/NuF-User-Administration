@@ -67,7 +67,7 @@ namespace NuF_User_Administration {
 				uid = cardUid;
 				return true;
 			}
-			status = "Lege einen Chip auf das Lesegerät, um ein- oder auszuchecken.";
+			status = "Lege deinen Token auf das Lesegerät, um eine Sitzung zu starten...";
 			return false;
 		}
 

@@ -5,9 +5,7 @@ using NuF_User_Administration;
 
 namespace NuF_Job_Erfassung;
 
-internal sealed class TokenForm : Form {
-    private readonly TextBox _tbToken = new();
-    private readonly Label _lbStatus = new();
+internal sealed partial class TokenForm : Form {
     private readonly BuzClient _client;
     private readonly bool _useInternalReader;
     private RfidProximityReader? _rfidReader;
@@ -17,27 +15,15 @@ internal sealed class TokenForm : Form {
     private bool _awaitingCardRemoval;
 
     public TokenForm() {
+        InitializeComponent();
         _client = new BuzClient(
-            ConfigurationManager.AppSettings["ApiUrl"] ?? "http://192.168.178.84:5080/api/parse",
+            ConfigurationManager.AppSettings["HostUrl"] ?? "http://192.168.178.78:5080/api/parse", // default is the NuF reception PC
             ConfigurationManager.AppSettings["DeviceName"] ?? "3-D Drucker");
         _useInternalReader = string.Equals(ConfigurationManager.AppSettings["TokenReaderMode"], "Internal", StringComparison.OrdinalIgnoreCase);
 
-        Text = "Token-Anmeldung";
-        StartPosition = FormStartPosition.CenterScreen;
-        ClientSize = new Size(420, 160);
-        FormBorderStyle = FormBorderStyle.FixedDialog;
-        MaximizeBox = false;
-
-        _lbStatus.Text = "Bitte Token auflegen...";
-        _lbStatus.Font = new Font(Font.FontFamily, 12f);
-        _lbStatus.SetBounds(20, 20, 380, 40);
-
-        _tbToken.SetBounds(20, 70, 380, 30);
         _tbToken.KeyDown += TbToken_KeyDown;
         _tbToken.Visible = !_useInternalReader;
 
-        Controls.Add(_lbStatus);
-        Controls.Add(_tbToken);
         Shown += (_, _) => {
             if (!_useInternalReader) {
                 _tbToken.Focus();
@@ -120,7 +106,7 @@ internal sealed class TokenForm : Form {
             if (!_useInternalReader) {
                 _tbToken.Focus();
             }
-            _lbStatus.Text = "Bitte Token auflegen...";
+            _lbStatus.Text = "Bitte entfernen Sie Ihren Token....";
         }
         else {
             _lbStatus.Text = $"Zugang verweigert ({(int)result.StatusCode})";
