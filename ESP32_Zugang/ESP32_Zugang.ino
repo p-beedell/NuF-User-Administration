@@ -25,9 +25,9 @@ const uint8_t RC522_RST_PIN = 27;
 const uint8_t OLED_SDA_PIN = 21;
 const uint8_t OLED_SCL_PIN = 22;
 const uint8_t LED_GREEN_PIN = 2;
-const uint8_t LED_RED_PIN = 3;
+const uint8_t LED_RED_PIN = 14;
 const uint8_t OUT_OF_SERVICE_PIN = 26;
-const uint8_t BUZZER_PIN = 4;
+const uint8_t BUZZER_PIN = 13;
 const uint8_t OLED_ADDRESS = 0x3C;
 const uint8_t OLED_WIDTH = 128;
 const uint8_t OLED_HEIGHT = 64;
@@ -302,6 +302,17 @@ void updateRedLed() {
 	digitalWrite(LED_RED_PIN, (outOfService || accessDenied) ? HIGH : LOW);
 }
 
+bool outOfServiceShown = false;
+
+void showOutOfService() {
+	display.clearDisplay();
+	for (int16_t offset = -3; offset <= 3; offset++) {
+		display.drawLine(0, offset, OLED_WIDTH - 1, OLED_HEIGHT - 1 + offset, SSD1306_WHITE);
+		display.drawLine(OLED_WIDTH - 1, offset, 0, OLED_HEIGHT - 1 + offset, SSD1306_WHITE);
+	}
+	display.display();
+}
+
 bool offlineServicesStarted = false;
 
 void startOfflineServices() {
@@ -354,9 +365,14 @@ void loop() {
 		accessDenied = false;
 		lastWasMaster = false;
 		lastUid = "";
+		if (!outOfServiceShown) {
+			showOutOfService();
+			outOfServiceShown = true;
+		}
 		delay(50);
 		return;
 	}
+	outOfServiceShown = false;
 
 	if (mfrc522.PICC_IsNewCardPresent() && mfrc522.PICC_ReadCardSerial()) {
 		String uid = uidToHex(mfrc522.uid);
