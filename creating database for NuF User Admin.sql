@@ -53,9 +53,14 @@ SELECT * FROM Benutzer;
 CREATE TABLE Geräte (
     Gerätename           NVARCHAR (100)  CONSTRAINT GerätenameMussEindeutig PRIMARY KEY,
     Beschreibung         NVARCHAR (1000) DEFAULT 'k.A.' NOT NULL,
-    Einführungspflicht NVARCHAR (10)   DEFAULT 'Ja' NOT NULL,
-    Verantwortliche      NVARCHAR (100)  DEFAULT 'k.A.' NOT NULL
+    Einführungspflicht   NVARCHAR (10)   DEFAULT 'Ja' NOT NULL,
+    Verantwortliche      NVARCHAR (100)  DEFAULT 'k.A.' NOT NULL,
+    ESP32Adresse         NVARCHAR (45) NULL
 );
+-- Ensure each access point has a unique IP address
+CREATE UNIQUE NONCLUSTERED INDEX ESP32AdresseMussEindeutig 
+ON Geräte(ESP32Adresse)
+WHERE ESP32Adresse IS NOT NULL;
 
 INSERT INTO Geräte (Gerätename, Beschreibung, Einführungspflicht, Verantwortliche)
 VALUES          ('Formatkreissäge', 'Megga Ding!', 'Ja', 'Alex'),
@@ -148,6 +153,15 @@ select * from Gerätenutzung;
 */
 
 
+-- Table for the "Master Token IDs" that provide offline access to devices.
+CREATE TABLE MasterToken (
+    TokenId NVARCHAR (100) CONSTRAINT TokenIdMussEindeutig PRIMARY KEY, 
+    Beschreibung NVARCHAR (250) NULL,
+    Aktiv BIT NOT NULL DEFAULT 1,
+    Geändert DATETIME2 DEFAULT (GETDATE()) NOT NULL
+);
+
+
 -- Opens the user session at NuF, sets his tokenId 
 GO
 CREATE PROCEDURE TokenZuordnen 
@@ -220,8 +234,8 @@ BEGIN
     WHERE  TokenID = @TokenID
            AND Gerätenutzung.Gerätename = @DeviceName
            AND Endzeit IS NULL;
-end;
-go
+END;
+GO
 
 -- execute GeräteNutzungBeenden  '123', 'Formatkreissäge';
 -- drop PROCEDURE GeräteNutzungBeenden
@@ -229,8 +243,8 @@ go
 
 
 -- Closes the user session at NuF, clears his tokenId and updates the lastActive timestamp
-go
-create PROCEDURE TokenFreigeben 
+GO
+CREATE PROCEDURE TokenFreigeben 
 @TokenId VARCHAR(100)
 AS
 BEGIN
@@ -278,6 +292,7 @@ drop table Geräteschulung;
 drop table Geräte;
 drop table Benutzer;
 drop table Mitgliedschaftstypen;
+drop table MasterToken;
 drop procedure IstBenutzerAufDemGerätZugelassen;
 drop procedure GerätenutzungStarten;
 drop procedure GerätenutzungBeenden;

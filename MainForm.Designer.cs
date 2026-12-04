@@ -75,6 +75,7 @@
             tbAboEndDate = new TextBox();
             tbRfidId = new TextBox();
             labelRfidId = new Label();
+            bPushMasterTokens = new Button();
             rfidTimer = new System.Windows.Forms.Timer(components);
             gbGeräte.SuspendLayout();
             ((System.ComponentModel.ISupportInitialize)pictureBox11).BeginInit();
@@ -438,6 +439,14 @@
             labelRfidId.Name = "labelRfidId";
             toolTip1.SetToolTip(labelRfidId, resources.GetString("labelRfidId.ToolTip"));
             // 
+            // bPushMasterTokens
+            // 
+            resources.ApplyResources(bPushMasterTokens, "bPushMasterTokens");
+            bPushMasterTokens.Name = "bPushMasterTokens";
+            toolTip1.SetToolTip(bPushMasterTokens, resources.GetString("bPushMasterTokens.ToolTip"));
+            bPushMasterTokens.UseVisualStyleBackColor = true;
+            bPushMasterTokens.Click += bPushMasterTokens_Click;
+            // 
             // rfidTimer
             // 
             rfidTimer.Interval = 500;
@@ -457,6 +466,7 @@
             Controls.Add(bBuyCredits);
             Controls.Add(label1);
             Controls.Add(bPrint);
+            Controls.Add(bPushMasterTokens);
             Controls.Add(bShowPayment);
             Controls.Add(groupBox1);
             Controls.Add(bDataDirect);
@@ -546,6 +556,7 @@
 		private ToolTip toolTip1;
 		private Button bShowPayment;
 		private Button bPrint;
+		private Button bPushMasterTokens;
 		private Label label1;
 		private Button bBuyCredits;
 		private TextBox tbCredits;

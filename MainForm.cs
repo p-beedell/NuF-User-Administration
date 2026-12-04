@@ -386,10 +386,11 @@ namespace NuF_User_Administration {
 #pragma warning restore CS8622 // Nullability of reference types in type of parameter doesn't match the target delegate (possibly because of nullability attributes).
 					pbDevice.Cursor = Cursors.Hand;
 				}
-				if (!IsRunningAsAdministrator()) {
-					bDataDirect.Visible = true; // Show the button for direct database access
+				if (!IsRunningAsAdministrator()) { // Check if the application is running with administrative privileges
+                    bDataDirect.Visible = true; // Show the button for direct database access
 					bShowPayment.Visible = true; // Show the payment button
-				}
+					bPushMasterTokens.Visible = true; // Show the button for pushing offline tokens
+                }
 				CheckForActiveUsers(); // Check for active users and update the ListBox
 			}
 			catch (Exception ex) {
@@ -943,7 +944,18 @@ namespace NuF_User_Administration {
 				dlg.ShowDialog(this); // modal, this is owner
 			}
 		}
-		#endregion
 
-	}
+        // Send the active master token list to all access points
+        private async void bPushMasterTokens_Click(object sender, EventArgs e) {
+            try {
+                var results = await new MasterTokenPusher(_connectionString).PushAsync();
+                MessageBox.Show(results.Count == 0 ? "Keine Zugangspunkte mit ESP32-Adresse gefunden." : string.Join(Environment.NewLine, results), "Master-Tokens");
+            }
+            catch (Exception ex) {
+                MessageBox.Show(ex.Message, "Master-Tokens", MessageBoxButtons.OK, MessageBoxIcon.Error);
+            }
+        }
+
+        #endregion
+    }
 }
