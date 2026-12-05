@@ -6,7 +6,6 @@ using System.Diagnostics;
 using System.Net;
 using System.Net.Mail;
 using System.Security.Principal;
-using System.Text;
 
 namespace NuF_User_Administration {
 	public partial class MainForm : Form {
@@ -27,25 +26,15 @@ namespace NuF_User_Administration {
 		private string? _lastProcessedUid;
 		// Device name used for the hall (Räumlichkeit) check-in/check-out
 		private const string HallDevice = "Räumlichkeit";
-		// Token reader mode from configuration: "Internal" (PC/SC reader, default) or "Usb" (keyboard-emulating reader)
-		private readonly bool _useUsbReader = string.Equals(ConfigurationManager.AppSettings["TokenReaderMode"], "Usb", StringComparison.OrdinalIgnoreCase);
-		// Characters typed by a USB reader until the terminating Enter
-		private readonly StringBuilder _usbBuffer = new();
 		// Constructor for the form, initializes components and sets up the Load event handler
 		public MainForm() {
 			InitializeComponent();
-			if (_useUsbReader) {
-				KeyPreview = true;
-				KeyPress += MainForm_UsbKeyPress;
+			try {
+				_rfidReader = new RfidProximityReader();
+				rfidTimer.Start();
 			}
-			else {
-				try {
-					_rfidReader = new RfidProximityReader();
-					rfidTimer.Start();
-				}
-				catch (Exception ex) {
-					tbRfidId.Text = ex.Message;
-				}
+			catch (Exception ex) {
+				tbRfidId.Text = ex.Message;
 			}
 			Load += MainForm_Load; // Load table list after initialization
 			Shown += MainForm_Shown; // Start the HTTP listener after the form is shown
@@ -64,25 +53,6 @@ namespace NuF_User_Administration {
 			// open the User Guide in Word where it can be printed or saved as PDF
 			string outputPath = @".\Templates\UserGuide.docx";
 			Process.Start(new ProcessStartInfo(outputPath) { UseShellExecute = true });
-		}
-
-		// Collects the characters of a keyboard-emulating USB reader; Enter ends the token. Keys typed into editable fields are left alone.
-		private void MainForm_UsbKeyPress(object? sender, KeyPressEventArgs e) {
-			if (ActiveControl is TextBoxBase { ReadOnly: false } or ComboBox) {
-				return;
-			}
-			e.Handled = true;
-			if (e.KeyChar == '\r') {
-				var tokenId = _usbBuffer.ToString().Trim();
-				_usbBuffer.Clear();
-				if (tokenId.Length > 0) {
-					tbRfidId.Text = tokenId;
-					UserCheckinOrCheckout(tokenId);
-				}
-			}
-			else if (!char.IsControl(e.KeyChar)) {
-				_usbBuffer.Append(e.KeyChar);
-			}
 		}
 
 		// Timer tick event handler for RFID reading, updates the RFID ID textbox with the read UID or status message
@@ -386,7 +356,7 @@ namespace NuF_User_Administration {
 #pragma warning restore CS8622 // Nullability of reference types in type of parameter doesn't match the target delegate (possibly because of nullability attributes).
 					pbDevice.Cursor = Cursors.Hand;
 				}
-				if (!IsRunningAsAdministrator()) { // Check if the application is running with administrative privileges
+				if (IsRunningAsAdministrator()) { // Check if the application is running with administrative privileges
                     bDataDirect.Visible = true; // Show the button for direct database access
 					bShowPayment.Visible = true; // Show the payment button
 					bPushMasterTokens.Visible = true; // Show the button for pushing offline tokens
@@ -574,7 +544,7 @@ namespace NuF_User_Administration {
 			if (string.IsNullOrEmpty(_firstName) || string.IsNullOrEmpty(_lastName)) return;
 			using var conn = new SqlConnection(_connectionString);
 			conn.Open();
-			using var cmd = new SqlCommand("SELECT Vorname, Nachname, Email, Telefon, PLZ, Startdatum, Mitgliedschaftstyp, Notizen, Kreditpunkte, AboEndDatum " +
+			using var cmd = new SqlCommand("SELECT Vorname, Nachname, Email, Newsletter, Telefon, PLZ, Startdatum, Mitgliedschaftstyp, Notizen, Kreditpunkte, AboEndDatum " +
 				"FROM Benutzer WHERE Vorname = @Vorname AND Nachname = @Nachname", conn);
 			cmd.Parameters.Add(new SqlParameter("@Vorname", SqlDbType.NVarChar, 256) { Value = _firstName });
 			cmd.Parameters.Add(new SqlParameter("@Nachname", SqlDbType.NVarChar, 256) { Value = _lastName });
@@ -582,7 +552,8 @@ namespace NuF_User_Administration {
 			// update the form with user details
 			if (userDetails.Read()) {
 				tbEmail.Text = userDetails["Email"].ToString();
-				tbTelefon.Text = userDetails["Telefon"].ToString();
+				cbNewsletter.Checked = userDetails["Newsletter"].ToString() == "True";
+                tbTelefon.Text = userDetails["Telefon"].ToString();
 				tbPLZ.Text = userDetails["PLZ"].ToString();
 				dtJoinDate.Value = Convert.ToDateTime(userDetails["Startdatum"]);
 				lbMembership.SelectedItem = userDetails["Mitgliedschaftstyp"].ToString();
@@ -608,13 +579,14 @@ namespace NuF_User_Administration {
 		private void CreateNewUser() {
 			using var conn = new SqlConnection(_connectionString);
 			conn.Open();
-			using var cmd = new SqlCommand("INSERT INTO Benutzer (Vorname, Nachname, Email, Telefon, PLZ, Startdatum, Mitgliedschaftstyp, Notizen) " +
-				"VALUES (@Vorname, @Nachname, @Email, @Telefon, @PLZ, @Startdatum, @Mitgliedschaftstyp, @Notizen)", conn);
+			using var cmd = new SqlCommand("INSERT INTO Benutzer (Vorname, Nachname, Email, Newsletter, Telefon, PLZ, Startdatum, Mitgliedschaftstyp, Notizen) " +
+				"VALUES (@Vorname, @Nachname, @Email, @Newsletter, @Telefon, @PLZ, @Startdatum, @Mitgliedschaftstyp, @Notizen)", conn);
 
 			// Use SqlCommand to insert a new user
 			cmd.Parameters.Add(new SqlParameter("@Vorname", SqlDbType.NVarChar, 256) { Value = _firstName });
 			cmd.Parameters.Add(new SqlParameter("@Nachname", SqlDbType.NVarChar, 256) { Value = _lastName });
 			cmd.Parameters.Add(new SqlParameter("@Email", SqlDbType.NVarChar, 256) { Value = string.IsNullOrWhiteSpace(tbEmail.Text) ? "k.A." : tbEmail.Text.Trim() });
+			cmd.Parameters.Add(new SqlParameter("@Newsletter", SqlDbType.Bit) { Value = cbNewsletter.Checked });
 			cmd.Parameters.Add(new SqlParameter("@Telefon", SqlDbType.NVarChar, 256) { Value = string.IsNullOrWhiteSpace(tbTelefon.Text) ? "k.A." : tbTelefon.Text.Trim() });
 			cmd.Parameters.Add(new SqlParameter("@PLZ", SqlDbType.NVarChar, 256) { Value = string.IsNullOrWhiteSpace(tbPLZ.Text) ? "k.A." : tbPLZ.Text.Trim() });
 			cmd.Parameters.Add(new SqlParameter("@Startdatum", SqlDbType.DateTime) { Value = dtJoinDate.Value });
@@ -631,11 +603,12 @@ namespace NuF_User_Administration {
 		private void UpdateExistingUser() {
 			using var conn = new SqlConnection(_connectionString);
 			conn.Open();
-			using var cmd = new SqlCommand("UPDATE Benutzer SET Email = @Email, Telefon = @Telefon, PLZ = @PLZ, Startdatum = @Startdatum, Mitgliedschaftstyp = @Mitgliedschaftstyp, Notizen = @Notizen " +
+			using var cmd = new SqlCommand("UPDATE Benutzer SET Email = @Email, Newsletter = @Newsletter, Telefon = @Telefon, PLZ = @PLZ, Startdatum = @Startdatum, Mitgliedschaftstyp = @Mitgliedschaftstyp, Notizen = @Notizen " +
 				"WHERE Vorname = @Vorname AND Nachname = @Nachname", conn);
 			cmd.Parameters.Add(new SqlParameter("@Vorname", SqlDbType.NVarChar, 256) { Value = _firstName });
 			cmd.Parameters.Add(new SqlParameter("@Nachname", SqlDbType.NVarChar, 256) { Value = _lastName });
 			cmd.Parameters.Add(new SqlParameter("@Email", SqlDbType.NVarChar, 256) { Value = string.IsNullOrWhiteSpace(tbEmail.Text) ? "k.A." : tbEmail.Text.Trim() });
+			cmd.Parameters.Add(new SqlParameter("@Newsletter", SqlDbType.Bit) { Value = cbNewsletter.Checked });
 			cmd.Parameters.Add(new SqlParameter("@Telefon", SqlDbType.NVarChar, 256) { Value = string.IsNullOrWhiteSpace(tbTelefon.Text) ? "k.A." : tbTelefon.Text.Trim() });
 			cmd.Parameters.Add(new SqlParameter("@PLZ", SqlDbType.NVarChar, 256) { Value = string.IsNullOrWhiteSpace(tbPLZ.Text) ? "k.A." : tbPLZ.Text.Trim() });
 			cmd.Parameters.Add(new SqlParameter("@Startdatum", SqlDbType.DateTime) { Value = dtJoinDate.Value });

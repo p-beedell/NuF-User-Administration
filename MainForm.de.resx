@@ -128,6 +128,10 @@
   <data name="bSubmit.Size" type="System.Drawing.Size, System.Drawing">
     <value>73, 59</value>
   </data>
+  <assembly alias="mscorlib" name="mscorlib, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089" />
+  <data name="bSubmit.TabIndex" type="System.Int32, mscorlib">
+    <value>9999</value>
+  </data>
   <data name="label2.Location" type="System.Drawing.Point, System.Drawing">
     <value>11, 11</value>
   </data>
@@ -155,7 +159,6 @@
   <data name="label4.Size" type="System.Drawing.Size, System.Drawing">
     <value>48, 19</value>
   </data>
-  <assembly alias="mscorlib" name="mscorlib, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089" />
   <data name="label5.AutoSize" type="System.Boolean, mscorlib">
     <value>False</value>
   </data>
@@ -266,18 +269,6 @@
   </data>
   <data name="lbMembership.Size" type="System.Drawing.Size, System.Drawing">
     <value>152, 21</value>
-  </data>
-  <data name="gbGeräte.Location" type="System.Drawing.Point, System.Drawing">
-    <value>11, 259</value>
-  </data>
-  <data name="gbGeräte.Margin" type="System.Windows.Forms.Padding, System.Windows.Forms">
-    <value>2, 2, 2, 2</value>
-  </data>
-  <data name="gbGeräte.Padding" type="System.Windows.Forms.Padding, System.Windows.Forms">
-    <value>2, 2, 2, 2</value>
-  </data>
-  <data name="gbGeräte.Size" type="System.Drawing.Size, System.Drawing">
-    <value>451, 135</value>
   </data>
   <assembly alias="System.Windows.Forms" name="System.Windows.Forms, Culture=neutral, PublicKeyToken=b77a5c561934e089" />
   <data name="pictureBox11.ImeMode" type="System.Windows.Forms.ImeMode, System.Windows.Forms">
@@ -436,6 +427,18 @@
   <data name="pbFormatkreissäge.Size" type="System.Drawing.Size, System.Drawing">
     <value>56, 53</value>
   </data>
+  <data name="gbGeräte.Location" type="System.Drawing.Point, System.Drawing">
+    <value>11, 259</value>
+  </data>
+  <data name="gbGeräte.Margin" type="System.Windows.Forms.Padding, System.Windows.Forms">
+    <value>2, 2, 2, 2</value>
+  </data>
+  <data name="gbGeräte.Padding" type="System.Windows.Forms.Padding, System.Windows.Forms">
+    <value>2, 2, 2, 2</value>
+  </data>
+  <data name="gbGeräte.Size" type="System.Drawing.Size, System.Drawing">
+    <value>451, 135</value>
+  </data>
   <data name="cbNewsletter.Location" type="System.Drawing.Point, System.Drawing">
     <value>291, 76</value>
   </data>
@@ -472,18 +475,6 @@
   <data name="bDataDirect.Size" type="System.Drawing.Size, System.Drawing">
     <value>93, 28</value>
   </data>
-  <data name="groupBox1.Location" type="System.Drawing.Point, System.Drawing">
-    <value>467, 7</value>
-  </data>
-  <data name="groupBox1.Margin" type="System.Windows.Forms.Padding, System.Windows.Forms">
-    <value>2, 2, 2, 2</value>
-  </data>
-  <data name="groupBox1.Padding" type="System.Windows.Forms.Padding, System.Windows.Forms">
-    <value>2, 2, 2, 2</value>
-  </data>
-  <data name="groupBox1.Size" type="System.Drawing.Size, System.Drawing">
-    <value>221, 452</value>
-  </data>
   <data name="lbUsersWithTokens.Font" type="System.Drawing.Font, System.Drawing">
     <value>Segoe UI, 10pt</value>
   </data>
@@ -495,6 +486,18 @@
   </data>
   <data name="lbUsersWithTokens.Size" type="System.Drawing.Size, System.Drawing">
     <value>217, 430</value>
+  </data>
+  <data name="groupBox1.Location" type="System.Drawing.Point, System.Drawing">
+    <value>467, 7</value>
+  </data>
+  <data name="groupBox1.Margin" type="System.Windows.Forms.Padding, System.Windows.Forms">
+    <value>2, 2, 2, 2</value>
+  </data>
+  <data name="groupBox1.Padding" type="System.Windows.Forms.Padding, System.Windows.Forms">
+    <value>2, 2, 2, 2</value>
+  </data>
+  <data name="groupBox1.Size" type="System.Drawing.Size, System.Drawing">
+    <value>221, 452</value>
   </data>
   <data name="bPrint.Location" type="System.Drawing.Point, System.Drawing">
     <value>390, 70</value>
@@ -619,20 +622,14 @@
   <data name="bPushMasterTokens.Font" type="System.Drawing.Font, System.Drawing">
     <value>Segoe UI, 8pt</value>
   </data>
-  <data name="bPushMasterTokens.Location" type="System.Drawing.Point, System.Drawing">
-    <value>395, 400</value>
-  </data>
   <data name="bPushMasterTokens.Size" type="System.Drawing.Size, System.Drawing">
     <value>63, 60</value>
-  </data>
-  <data name="bPushMasterTokens.TabIndex" type="System.Int32, mscorlib">
-    <value>1006</value>
   </data>
   <data name="bPushMasterTokens.Text" xml:space="preserve">
     <value>Master Tokens senden</value>
   </data>
-  <data name="bPushMasterTokens.ToolTip" xml:space="preserve">
-    <value />
+  <data name="bPushMasterTokens.Visible" type="System.Boolean, mscorlib">
+    <value>False</value>
   </data>
   <data name="$this.AutoScaleDimensions" type="System.Drawing.SizeF, System.Drawing">
     <value>96, 96</value>

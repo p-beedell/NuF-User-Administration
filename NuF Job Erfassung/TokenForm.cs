@@ -7,7 +7,6 @@ namespace NuF_Job_Erfassung;
 
 internal sealed partial class TokenForm : Form {
     private readonly BuzClient _client;
-    private readonly bool _useInternalReader;
     private RfidProximityReader? _rfidReader;
     private System.Windows.Forms.Timer? _pollTimer;
     private string? _lastReaderStatus;
@@ -19,34 +18,26 @@ internal sealed partial class TokenForm : Form {
         _client = new BuzClient(
             ConfigurationManager.AppSettings["HostUrl"] ?? "http://192.168.178.78:5080/api/parse", // default is the NuF reception PC
             ConfigurationManager.AppSettings["DeviceName"] ?? "3-D Drucker");
-        _useInternalReader = string.Equals(ConfigurationManager.AppSettings["TokenReaderMode"], "Internal", StringComparison.OrdinalIgnoreCase);
 
         _tbToken.KeyDown += TbToken_KeyDown;
-        _tbToken.Visible = !_useInternalReader;
+        _tbToken.Visible = false;
 
-        Shown += (_, _) => {
-            if (!_useInternalReader) {
-                _tbToken.Focus();
-            }
-        };
         FormClosed += (_, _) => {
             _pollTimer?.Dispose();
             _rfidReader?.Dispose();
             _client.Dispose();
         };
 
-        if (_useInternalReader) {
-            try {
-                _rfidReader = new RfidProximityReader();
-            }
-            catch (InvalidOperationException ex) {
-                _lbStatus.Text = ex.Message;
-                return;
-            }
-            _pollTimer = new System.Windows.Forms.Timer { Interval = 300 };
-            _pollTimer.Tick += PollTimer_Tick;
-            _pollTimer.Start();
+        try {
+            _rfidReader = new RfidProximityReader();
         }
+        catch (InvalidOperationException ex) {
+            _lbStatus.Text = ex.Message;
+            return;
+        }
+        _pollTimer = new System.Windows.Forms.Timer { Interval = 300 };
+        _pollTimer.Tick += PollTimer_Tick;
+        _pollTimer.Start();
     }
 
     private async void TbToken_KeyDown(object? sender, KeyEventArgs e) {
@@ -103,16 +94,10 @@ internal sealed partial class TokenForm : Form {
             Hide();
             jobForm.ShowDialog(this);
             Show();
-            if (!_useInternalReader) {
-                _tbToken.Focus();
-            }
             _lbStatus.Text = "Bitte entfernen Sie Ihren Token....";
         }
         else {
             _lbStatus.Text = $"Zugang verweigert ({(int)result.StatusCode})";
-            if (!_useInternalReader) {
-                _tbToken.Focus();
-            }
         }
     }
 

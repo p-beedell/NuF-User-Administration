@@ -26,7 +26,8 @@
         ///  Required method for Designer support - do not modify
         ///  the contents of this method with the code editor.
         /// </summary>
-        private void InitializeComponent() {
+        private void InitializeComponent()
+        {
             components = new System.ComponentModel.Container();
             System.ComponentModel.ComponentResourceManager resources = new System.ComponentModel.ComponentResourceManager(typeof(MainForm));
             bSubmit = new Button();
@@ -98,6 +99,7 @@
             // 
             resources.ApplyResources(bSubmit, "bSubmit");
             bSubmit.Name = "bSubmit";
+            bSubmit.TabStop = false;
             toolTip1.SetToolTip(bSubmit, resources.GetString("bSubmit.ToolTip"));
             bSubmit.UseVisualStyleBackColor = true;
             bSubmit.Click += bSubmit_Click;
