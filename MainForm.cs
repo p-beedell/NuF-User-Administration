@@ -253,11 +253,7 @@ namespace NuF_User_Administration {
 				cmd.Parameters.Add(new SqlParameter("@Device", SqlDbType.NVarChar, 100) { Value = request.Device });
 				cmd.Parameters.Add(new SqlParameter("@Total", SqlDbType.Decimal) { Value = total, Precision = 10, Scale = 2 });
 				cmd.Parameters.Add(new SqlParameter("@Notes", SqlDbType.NVarChar, 1000) { Value = notes });
-				//if (cmd.ExecuteNonQuery() == 0) {
-				//	return new ApiResponse(
-				//		HttpStatusCode.BadRequest,
-				//		new { error = "Token-ID ist keinem Benutzer zugeordnet." });
-				//}
+				cmd.ExecuteNonQuery();
                 RemoveDeviceUsageFromUser(firstName, lastName, request.Device ?? "");
                 return new ApiResponse(
 					HttpStatusCode.OK,
