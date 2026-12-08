@@ -163,17 +163,13 @@ void handleMasterTokens() {
 
 void playTone(unsigned int freq, unsigned long ms) {
 	if (freq == 0) {
+		noTone(BUZZER_PIN);
 		delay(ms);
 		return;
 	}
-	unsigned long halfPeriodUs = 500000UL / freq;
-	unsigned long end = millis() + ms;
-	while (millis() < end) {
-		digitalWrite(BUZZER_PIN, HIGH);
-		delayMicroseconds(halfPeriodUs);
-		digitalWrite(BUZZER_PIN, LOW);
-		delayMicroseconds(halfPeriodUs);
-	}
+	tone(BUZZER_PIN, freq, ms);
+	delay(ms);
+	noTone(BUZZER_PIN);
 }
 
 void playTriumph() {

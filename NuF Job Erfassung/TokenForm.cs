@@ -97,7 +97,8 @@ internal sealed partial class TokenForm : Form {
             _lbStatus.Text = "Bitte entfernen Sie Ihren Token....";
         }
         else {
-            _lbStatus.Text = $"Zugang verweigert ({(int)result.StatusCode})";
+            var (firstName, lastName) = ReadName(result.Message);
+            _lbStatus.Text = $"Zugang verweigert: {firstName} {lastName}";
         }
     }
 
