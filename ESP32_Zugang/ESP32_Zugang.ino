@@ -18,7 +18,7 @@ const char BuZ_DEVICE[] = "Bandsäge";
 
 const char WIFI_SSID[] = "FRITZ!Box 6591 Cable YC"; // Private
 const char WIFI_PASSWORD[] = "01375639853553665919"; // Private
-const char HOST_URL[] = "http://192.168.178.84:5080/api/parse"; // Private
+const char HOST_URL[] = "http://192.168.178.60:5080/api/parse"; // Private
 
 const uint8_t RC522_SS_PIN = 5;
 const uint8_t RC522_RST_PIN = 27;
