@@ -89,7 +89,10 @@ internal sealed partial class TokenForm : Form {
 
         if (result.StatusCode == HttpStatusCode.OK) {
             var (firstName, lastName) = ReadName(result.Message);
-            _lbStatus.Text = $"Zugang gestattet: {firstName} {lastName}";
+            var action = ReadAction(result.Message);
+            _lbStatus.Text = string.IsNullOrWhiteSpace(action)
+                ? $"Zugang gestattet: {firstName} {lastName}"
+                : $"{action}: {firstName} {lastName}";
             using var jobForm = new JobForm(_client, tokenId, $"{firstName} {lastName}".Trim());
             Hide();
             jobForm.ShowDialog(this);
@@ -97,8 +100,19 @@ internal sealed partial class TokenForm : Form {
             _lbStatus.Text = "Bitte entfernen Sie Ihren Token....";
         }
         else {
-            var (firstName, lastName) = ReadName(result.Message);
-            _lbStatus.Text = $"Zugang verweigert: {firstName} {lastName}";
+            _lbStatus.Text = ReadAction(result.Message) ?? result.Message;
+        }
+    }
+
+    private static string? ReadAction(string body) {
+        try {
+            using var doc = JsonDocument.Parse(body);
+            return doc.RootElement.TryGetProperty("Aktion", out var action)
+                ? action.GetString()
+                : null;
+        }
+        catch (JsonException) {
+            return null;
         }
     }
 
