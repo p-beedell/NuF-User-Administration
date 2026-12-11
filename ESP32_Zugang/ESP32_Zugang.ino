@@ -173,15 +173,12 @@ void playTone(unsigned int freq, unsigned long ms) {
 }
 
 void playTriumph() {
-	playTone(392, 120);
-	playTone(392, 120);
-	playTone(392, 120);
-	playTone(523, 400);
-	playTone(0, 60);
-	playTone(392, 120);
 	playTone(523, 120);
 	playTone(659, 120);
-	playTone(784, 900);
+	playTone(784, 120);
+	playTone(1047, 200);
+	playTone(784, 100);
+	playTone(1047, 450);
 }
 
 void playBaah() {

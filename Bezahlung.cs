@@ -74,7 +74,7 @@ namespace NuF_User_Administration {
 
 							// Use a credit point for the hall cost, if the use has any
 							if (device.Equals(HallDevice, StringComparison.InvariantCultureIgnoreCase)) {
-								(bool hasActiveAbo, string aboPaymentNotes) = UseTheUserAbo(chargeInEuro?.ToString("F2") ?? "0.00");
+								(bool hasActiveAbo, string aboPaymentNotes) = UseTheUsersAbo(chargeInEuro?.ToString("F2") ?? "0.00");
 								if (hasActiveAbo) {
 									chargeInEuro = 0;
 									paymentNotes = aboPaymentNotes;
@@ -103,7 +103,7 @@ namespace NuF_User_Administration {
 		}
 
 		// Check if the user has a valid subscription (Abo) and return true if they do, else return false
-		private (bool, string) UseTheUserAbo(string chargeInEuro) {
+		private (bool, string) UseTheUsersAbo(string chargeInEuro) {
 			try {
 				using var conn = new SqlConnection(_connectionString);
 				conn.Open();
@@ -135,7 +135,7 @@ namespace NuF_User_Administration {
 			try {
 				using var conn = new SqlConnection(_connectionString);
 				conn.Open();
-				int creditsUsed = _timeInTheHallInMinutes / 60; // 1 credit per hour, rounded down
+				int creditsUsed = _timeInTheHallInMinutes / 30; // 1 credit per 1/2 hour, rounded down
 				using (var cmdCheck = new SqlCommand("SELECT Kreditpunkte FROM Benutzer WHERE Vorname = @firstname AND Nachname = @lastname", conn)) {
 					cmdCheck.Parameters.Add(new SqlParameter("@FirstName", SqlDbType.NVarChar, 100) { Value = _firstName });
 					cmdCheck.Parameters.Add(new SqlParameter("@LastName", SqlDbType.NVarChar, 100) { Value = _lastName });

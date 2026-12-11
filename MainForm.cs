@@ -356,7 +356,7 @@ namespace NuF_User_Administration {
 #pragma warning restore CS8622 // Nullability of reference types in type of parameter doesn't match the target delegate (possibly because of nullability attributes).
 					pbDevice.Cursor = Cursors.Hand;
 				}
-				if (IsRunningAsAdministrator()) { // Check if the application is running with administrative privileges
+				if (!IsRunningAsAdministrator()) { // Check if the application is running with administrative privileges
                     bDataDirect.Visible = true; // Show the button for direct database access
 					bShowPayment.Visible = true; // Show the payment button
 					bPushMasterTokens.Visible = true; // Show the button for pushing offline tokens
@@ -704,7 +704,7 @@ namespace NuF_User_Administration {
 		// Should we add the user to the device's allowed list?
 		private void AddUserToPermittedUsers(string deviceName) {
 			if (MessageBox.Show("Möchten Sie diese Einweisung zur Liste der für den Benutzer zulässigen Einrichtungen hinzufügen?", deviceName, MessageBoxButtons.YesNo, MessageBoxIcon.Question) == DialogResult.Yes) {
-				using (var dlg = new EinführungErfassen(_connectionString, _firstName, _lastName, deviceName)) {
+				using (var dlg = new EinweisungErfassen(_connectionString, _firstName, _lastName, deviceName)) {
 					dlg.ShowDialog(this); // modal, this is owner
 				}
 				SetVisualDevicePermissions("Update");
@@ -873,7 +873,7 @@ namespace NuF_User_Administration {
 			//Show the payment form for this user
 			using (var dlg = new AddCostItem(_connectionString, _firstName, _lastName)) {
 				var creditPrice = ConfigurationManager.AppSettings["10-erKarte"] ?? "45,00"; // Default price if not set in config
-				dlg.SetupFixedCostItem("Kaufkreditpunkte", "10 test credits", creditPrice);
+				dlg.SetupFixedCostItem("Kaufkreditpunkte", "20 Kreditpunkte - je 1/2 Stunde", creditPrice);
 				dlg.ShowDialog(this);
 			}
 			GetUserDetails(); // refresh the form to show the adjusted credits

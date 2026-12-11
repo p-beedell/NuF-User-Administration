@@ -1,5 +1,5 @@
 ﻿namespace NuF_User_Administration {
-	partial class EinführungErfassen {
+	partial class EinweisungErfassen {
 		/// <summary>
 		/// Required designer variable.
 		/// </summary>
@@ -22,9 +22,8 @@
         /// Required method for Designer support - do not modify
         /// the contents of this method with the code editor.
         /// </summary>
-        private void InitializeComponent()
-        {
-            System.ComponentModel.ComponentResourceManager resources = new System.ComponentModel.ComponentResourceManager(typeof(EinführungErfassen));
+        private void InitializeComponent() {
+            System.ComponentModel.ComponentResourceManager resources = new System.ComponentModel.ComponentResourceManager(typeof(EinweisungErfassen));
             label7 = new Label();
             label2 = new Label();
             bSubmit = new Button();
@@ -146,7 +145,7 @@
             label3.TabIndex = 31;
             label3.Text = "Vergessen Sie nicht, die Unterschriften auf dem Anmeldeformular zu erfassen.";
             // 
-            // EinführungErfassen
+            // EinweisungErfassen
             // 
             AcceptButton = bSubmit;
             AutoScaleDimensions = new SizeF(7F, 15F);
@@ -167,10 +166,10 @@
             Icon = (Icon)resources.GetObject("$this.Icon");
             MaximizeBox = false;
             MinimizeBox = false;
-            Name = "EinführungErfassen";
+            Name = "EinweisungErfassen";
             RightToLeftLayout = true;
             StartPosition = FormStartPosition.CenterParent;
-            Text = "Dokumentieren Sie die Einführung eines neuen Geräts.";
+            Text = "Dokumentieren Sie die Einweisung eines neuen Geräts.";
             ResumeLayout(false);
             PerformLayout();
         }

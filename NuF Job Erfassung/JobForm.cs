@@ -1,3 +1,4 @@
+using System.Configuration;
 using System.Globalization;
 using System.Net;
 
@@ -13,8 +14,6 @@ internal sealed partial class JobForm : Form {
         InitializeComponent();
 
         _lbUser.Text = $"Benutzer: {userName}";
-        _grid.CellValueChanged += (_, _) => UpdateTotal();
-        _grid.UserDeletedRow += (_, _) => UpdateTotal();
         _bSave.Click += async (_, _) => await SaveAsync();
         _bCancel.Click += async (_, _) => await CancelAsync();
         FormClosing += (_, e) => {
@@ -22,21 +21,13 @@ internal sealed partial class JobForm : Form {
                 e.Cancel = true;
             }
         };
-        UpdateTotal();
+        //UpdateTotal();
+        var jobOptions = ConfigurationManager.AppSettings["Aktivitäten"]?.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+        clActivity.DataSource = jobOptions;
     }
 
     private void UpdateTotal() {
         decimal total = 0;
-        foreach (DataGridViewRow row in _grid.Rows) {
-            if (row.IsNewRow) {
-                continue;
-            }
-            var minutes = ParseDecimal(row.Cells["Minutes"].Value);
-            var rate = ParseDecimal(row.Cells["Rate"].Value);
-            var rowCost = minutes * rate;
-            row.Cells["Cost"].Value = rowCost.ToString("N2", CultureInfo.CurrentCulture);
-            total += rowCost;
-        }
         _lbTotal.Text = $"Gesamtkosten: {total.ToString("N2", CultureInfo.CurrentCulture)} €";
     }
 
@@ -47,20 +38,20 @@ internal sealed partial class JobForm : Form {
 
     private async Task SaveAsync() {
         var jobs = new List<object>();
-        foreach (DataGridViewRow row in _grid.Rows) {
-            if (row.IsNewRow) {
-                continue;
-            }
-            var description = row.Cells["Description"].Value?.ToString()?.Trim() ?? string.Empty;
-            var minutes = ParseDecimal(row.Cells["Minutes"].Value);
-            var rate = ParseDecimal(row.Cells["Rate"].Value);
-            if (description.Length == 0 || minutes <= 0 || rate < 0) {
-                MessageBox.Show("Bitte für jede Arbeit eine Beschreibung, eine positive Dauer und einen gültigen Preis eingeben.",
-                    "Eingabe prüfen", MessageBoxButtons.OK, MessageBoxIcon.Warning);
-                return;
-            }
-            jobs.Add(new { description, minutes, rate, cost = minutes * rate });
-        }
+        //foreach (DataGridViewRow row in _grid.Rows) {
+        //    if (row.IsNewRow) {
+        //        continue;
+        //    }
+        //    var description = row.Cells["Description"].Value?.ToString()?.Trim() ?? string.Empty;
+        //    var minutes = ParseDecimal(row.Cells["Minutes"].Value);
+        //    var rate = ParseDecimal(row.Cells["Rate"].Value);
+        //    if (description.Length == 0 || minutes <= 0 || rate < 0) {
+        //        MessageBox.Show("Bitte für jede Arbeit eine Beschreibung, eine positive Dauer und einen gültigen Preis eingeben.",
+        //            "Eingabe prüfen", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+        //        return;
+        //    }
+        //    jobs.Add(new { description, minutes, rate, cost = minutes * rate });
+        //}
 
         _bSave.Enabled = false;
         _bCancel.Enabled = false;

@@ -2,7 +2,6 @@ namespace NuF_Job_Erfassung;
 
 partial class JobForm {
     private System.ComponentModel.IContainer? components = null;
-    private System.Windows.Forms.DataGridView _grid = null!;
     private System.Windows.Forms.Button _bSave = null!;
     private System.Windows.Forms.Button _bCancel = null!;
     private System.Windows.Forms.Label _lbUser = null!;
@@ -17,92 +16,75 @@ partial class JobForm {
 
     private void InitializeComponent() {
         System.ComponentModel.ComponentResourceManager resources = new System.ComponentModel.ComponentResourceManager(typeof(JobForm));
-        _grid = new DataGridView();
         _bSave = new Button();
         _bCancel = new Button();
         _lbUser = new Label();
-        _lbTotal = new Label();
-        Description = new DataGridViewTextBoxColumn();
-        Minutes = new DataGridViewTextBoxColumn();
-        Rate = new DataGridViewTextBoxColumn();
-        Cost = new DataGridViewTextBoxColumn();
-        ((System.ComponentModel.ISupportInitialize)_grid).BeginInit();
+        clActivity = new CheckedListBox();
+        nudEstimatedDuration = new NumericUpDown();
+        label1 = new Label();
+        ((System.ComponentModel.ISupportInitialize)nudEstimatedDuration).BeginInit();
         SuspendLayout();
-        // 
-        // _grid
-        // 
-        _grid.AutoSizeColumnsMode = DataGridViewAutoSizeColumnsMode.Fill;
-        _grid.ColumnHeadersHeightSizeMode = DataGridViewColumnHeadersHeightSizeMode.AutoSize;
-        _grid.Columns.AddRange(new DataGridViewColumn[] { Description, Minutes, Rate, Cost });
-        _grid.Location = new Point(12, 40);
-        _grid.Name = "_grid";
-        _grid.RowHeadersVisible = false;
-        _grid.Size = new Size(736, 360);
-        _grid.TabIndex = 1;
         // 
         // _bSave
         // 
-        _bSave.Location = new Point(440, 440);
+        _bSave.Location = new Point(282, 150);
         _bSave.Name = "_bSave";
-        _bSave.Size = new Size(170, 28);
+        _bSave.Size = new Size(151, 28);
         _bSave.TabIndex = 3;
         _bSave.Text = "Speichern und beenden";
         _bSave.UseVisualStyleBackColor = true;
         // 
         // _bCancel
         // 
-        _bCancel.Location = new Point(618, 440);
+        _bCancel.Location = new Point(181, 150);
         _bCancel.Name = "_bCancel";
-        _bCancel.Size = new Size(130, 28);
+        _bCancel.Size = new Size(95, 28);
         _bCancel.TabIndex = 4;
         _bCancel.Text = "Abbrechen";
         _bCancel.UseVisualStyleBackColor = true;
         // 
         // _lbUser
         // 
+        _lbUser.BorderStyle = BorderStyle.FixedSingle;
         _lbUser.Font = new Font("Segoe UI", 11F, FontStyle.Bold);
         _lbUser.Location = new Point(12, 10);
         _lbUser.Name = "_lbUser";
-        _lbUser.Size = new Size(736, 24);
+        _lbUser.Size = new Size(421, 24);
         _lbUser.TabIndex = 0;
         // 
-        // _lbTotal
+        // clActivity
         // 
-        _lbTotal.Font = new Font("Segoe UI", 11F, FontStyle.Bold);
-        _lbTotal.Location = new Point(12, 410);
-        _lbTotal.Name = "_lbTotal";
-        _lbTotal.Size = new Size(500, 24);
-        _lbTotal.TabIndex = 2;
+        clActivity.FormattingEnabled = true;
+        clActivity.Location = new Point(12, 48);
+        clActivity.Name = "clActivity";
+        clActivity.Size = new Size(153, 130);
+        clActivity.TabIndex = 5;
         // 
-        // Description
+        // nudEstimatedDuration
         // 
-        Description.HeaderText = "Arbeit";
-        Description.Name = "Description";
+        nudEstimatedDuration.Font = new Font("Segoe UI", 20F, FontStyle.Regular, GraphicsUnit.Point, 0);
+        nudEstimatedDuration.Location = new Point(181, 89);
+        nudEstimatedDuration.Name = "nudEstimatedDuration";
+        nudEstimatedDuration.Size = new Size(252, 43);
+        nudEstimatedDuration.TabIndex = 6;
         // 
-        // Minutes
+        // label1
         // 
-        Minutes.HeaderText = "Dauer (Min.)";
-        Minutes.Name = "Minutes";
-        // 
-        // Rate
-        // 
-        Rate.HeaderText = "Preis je Min.";
-        Rate.Name = "Rate";
-        // 
-        // Cost
-        // 
-        Cost.HeaderText = "Kosten";
-        Cost.Name = "Cost";
-        Cost.ReadOnly = true;
+        label1.Location = new Point(181, 48);
+        label1.Name = "label1";
+        label1.Size = new Size(252, 38);
+        label1.TabIndex = 7;
+        label1.Text = "Please enter the estimated duration for the selected activity in minutes";
         // 
         // JobForm
         // 
         AutoScaleDimensions = new SizeF(7F, 15F);
         AutoScaleMode = AutoScaleMode.Font;
-        ClientSize = new Size(760, 480);
+        ClientSize = new Size(443, 190);
+        Controls.Add(label1);
+        Controls.Add(nudEstimatedDuration);
+        Controls.Add(clActivity);
         Controls.Add(_lbUser);
-        Controls.Add(_grid);
-        Controls.Add(_lbTotal);
         Controls.Add(_bSave);
         Controls.Add(_bCancel);
         FormBorderStyle = FormBorderStyle.FixedDialog;
@@ -112,12 +94,11 @@ partial class JobForm {
         Name = "JobForm";
         StartPosition = FormStartPosition.CenterScreen;
         Text = "Arbeiten erfassen";
-        ((System.ComponentModel.ISupportInitialize)_grid).EndInit();
+        ((System.ComponentModel.ISupportInitialize)nudEstimatedDuration).EndInit();
         ResumeLayout(false);
     }
 
-    private DataGridViewTextBoxColumn Description;
-    private DataGridViewTextBoxColumn Minutes;
-    private DataGridViewTextBoxColumn Rate;
-    private DataGridViewTextBoxColumn Cost;
+    private CheckedListBox clActivity;
+    private NumericUpDown nudEstimatedDuration;
+    private Label label1;
 }

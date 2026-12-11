@@ -2,11 +2,11 @@
 using System.Data;
 
 namespace NuF_User_Administration {
-	public partial class EinführungErfassen : Form {
+	public partial class EinweisungErfassen : Form {
 		private readonly string _connectionString;
 
 		// Constructor for the EinführungErfassen form, initializes the form with the provided connection string, user first name, last name, and device name
-		public EinführungErfassen(string connectionString, string userFirstName, string userLastName, string device) {
+		public EinweisungErfassen(string connectionString, string userFirstName, string userLastName, string device) {
 			InitializeComponent();
 
 			_connectionString = connectionString ?? throw new ArgumentNullException(nameof(connectionString));

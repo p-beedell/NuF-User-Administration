@@ -22,6 +22,7 @@ CREATE TABLE Benutzer (
 --  BenutzerId            INT             IDENTITY (1, 1) CONSTRAINT PK_BenutzerId PRIMARY KEY,
     Vorname            NVARCHAR (100)  CONSTRAINT VornameIstPflicht NOT NULL,
     Nachname           NVARCHAR (100)  CONSTRAINT NachnameIstPflicht NOT NULL,
+    TokenID            NVARCHAR (100)  NULL,
     Email              NVARCHAR (100)  DEFAULT 'k.A.' NOT NULL,
     Newsletter         BIT             DEFAULT 0 NOT NULL,
     Telefon            NVARCHAR (100)  DEFAULT 'k.A.' NOT NULL,
@@ -31,7 +32,6 @@ CREATE TABLE Benutzer (
     Mitgliedschaftstyp NVARCHAR (100)  CONSTRAINT MitgliedschaftstypIstPflicht DEFAULT 'Keine Mitgliedschaft' NOT NULL,
     CONSTRAINT BenutzerMitgliedschaftstypMussExistieren FOREIGN KEY (Mitgliedschaftstyp) 
         REFERENCES Mitgliedschaftstypen (Mitgliedschaftstyp) ON UPDATE CASCADE,
-    TokenID            NVARCHAR (100)  NULL,
     LetzterBesuch      DATE NULL,
     AboEndDatum        DATE NULL,
     Kreditpunkte       INT             DEFAULT 0 NOT NULL,
@@ -53,7 +53,7 @@ SELECT * FROM Benutzer;
 CREATE TABLE Geräte (
     Gerätename           NVARCHAR (100)  CONSTRAINT GerätenameMussEindeutig PRIMARY KEY,
     Beschreibung         NVARCHAR (1000) DEFAULT 'k.A.' NOT NULL,
-    Einführungspflicht   NVARCHAR (10)   DEFAULT 'Ja' NOT NULL,
+    Einweisungspflicht   NVARCHAR (10)   DEFAULT 'Ja' NOT NULL,
     Verantwortliche      NVARCHAR (100)  DEFAULT 'k.A.' NOT NULL,
     ESP32Adresse         NVARCHAR (45) NULL
 );
@@ -62,7 +62,7 @@ CREATE UNIQUE NONCLUSTERED INDEX ESP32AdresseMussEindeutig
 ON Geräte(ESP32Adresse)
 WHERE ESP32Adresse IS NOT NULL;
 
-INSERT INTO Geräte (Gerätename, Beschreibung, Einführungspflicht, Verantwortliche)
+INSERT INTO Geräte (Gerätename, Beschreibung, Einweisungspflicht, Verantwortliche)
 VALUES          ('Formatkreissäge', 'Megga Ding!', 'Ja', 'Alex'),
                 ('Bandsäge', 'Sexy neu Bandsäger', 'Ja', 'Alex'),
                 ('Hobelmaschine', 'Leider nur 40 cm breit', 'Ja', 'Benedikt'),
@@ -70,7 +70,7 @@ VALUES          ('Formatkreissäge', 'Megga Ding!', 'Ja', 'Alex'),
                 ('Frästisch', 'Nur mit vorsicht zu genießen', 'Ja', 'Peter'),
                 ('Shaper', 'Traummaschine', 'Ja', 'Geronimo'),
                 ('3D-Drücker', 'Die Zukunft von heute', 'Ja', 'Geronimo'),
-                ('Laserschneider', 'Schneiden wie die Profis', 'Ja', 'Geronimo'),
+                ('Lasercutter', 'Schneiden wie die Profis', 'Ja', 'Geronimo'),
                 ('Drehmaschine', 'Für Metal-Fanatiker', 'Ja', 'Horst'),
                 ('Fräsmaschine', 'Fräsmaschine für die Großen', 'Ja', 'Horst'),
                 ('Bügelbandsäge', 'Schneiden leicht gemacht', 'Ja', 'Horst'),
@@ -112,19 +112,20 @@ CREATE TABLE Gebühren (
 );
 
 INSERT INTO Gebühren (Gebührname, Gerätename, Beschreibung, Kostenwert, Kostenintervall)
-    VALUES ('Hallenzeit', 'Räumlichkeit', 'Zeit verbrauch in die Hallen: 2,50 Euro pro halbe Stunde', 2.50, 1),
-            ('Bandsägen', 'Bandsäge', 'Zeit am Bandsäge: 3,00 Euro pro 5 Minute', 3.00, 1),
+    VALUES ('Hallenzeit', 'Räumlichkeit', 'Zeit verbrauch in die Hallen: 2,50 Euro pro halbe Stunde', 2.50, 30),
+            ('Bandsägen', 'Bandsäge', 'Zeit am Bandsäge: 3,00 Euro pro 5 Minute', 3.00, 5),
             ('Formatkreissägen', 'Formatkreissäge', 'Zeit am Formatkreissäge: 3,00 Euro pro 5 Minuten', 3.00, 5),
-            ('Holz fräsen', 'Frästisch', 'Zeit am fräsen: 3 Euro je 5 Minuten', 3.00, 5),
-            ('Holz hobeln', 'Hobelmaschine', 'Zeit am hobeln: 3 Euro je 5 Minuten', 3.00, 5),
-            ('Drechseln', 'Drechselbank', 'Zeit am drechseln: 5,00 Euro pro halbe Stunde', 5.00, 30),
-            ('3D-Drücken', '3D-Drücker', 'Zeit am 3D-Drücker (Material ist extra): 1 Euro pro Stunde', 1.00, 60), 
-            ('Laserschneiden', 'Laserschneider', 'Zeit am schneiden: 1 Euro je 5 Minuten', 1.00, 5),
-            ('Was kostet der Welt', 'Shaper', 'Zeit im Himmel: 1 Euro je 5 Minuten', 1.00, 5),
-            ('Drehmaschine', 'Drehmaschine', 'Zeit am Drehen: 1 Euro je 5 Minuten', 1.00, 5),
+            ('Holz fräsen', 'Frästisch', 'Zeit am Frästisch: 3 Euro je 5 Minuten', 3.00, 5),
+            ('Holz hobeln', 'Hobelmaschine', 'Zeit am Hobelmaschine: 3 Euro je 5 Minuten', 3.00, 5),
+            ('Drechseln', 'Drechselbank', 'Zeit am Drechselbank: 5,00 Euro pro halbe Stunde', 5.00, 30),
+            ('3D-Drücken', '3D-Drücker', 'Geschätzte Dauer des Druckauftrags: 1 Euro pro Stunde', 1.00, 60), 
+            ('Laserschneiden', 'Lasercutter', 'Zeit am schneiden: 0,80 Euro je Minute', 0.80, 1),
+            ('Lasergravieren', 'Lasercutter', 'Zeit am gravieren: 0,50 Euro je Minute', 0.50, 1),
+            ('Fräsen mit der Shaper', 'Shaper', 'Zeit im Himmel: 1 Euro je 10 Minuten', 1.00, 10),
+            ('Metal drehen', 'Drehmaschine', 'Zeit am drehen: 1 Euro je 5 Minuten', 1.00, 5),
             ('Metal fräsen', 'Fräsmaschine', 'Zeit am fräsen: 1 Euro je 5 Minuten', 1.00, 5),
-            ('Bügelbandsägen', 'Bügelbandsäge', 'Zeit verbrauch an der Säge: 1 Euro pro 5 Minuten', 1.00, 5),
-            ('Schweißen', 'Schweißgerät', 'Zeit am schweißen: 1 Euro je 5 Minuten', 1.00, 5);
+            ('Metal sägen', 'Bügelbandsäge', 'Zeit am Metal sägen: 1 Euro pro 5 Minuten', 1.00, 5),
+            ('Metal schweißen', 'Schweißgerät', 'Zeit am schweißen: 1 Euro je 5 Minuten', 1.00, 5);
 -- drop table Gebühren
 --select * from Gebühren;
 
@@ -224,7 +225,7 @@ AS
 BEGIN
     UPDATE Gerätenutzung
     SET Endzeit = GETDATE(),
-        ENDKOSTEN = KOSTENWERT * (DATEDIFF(MINUTE, Startzeit, GETDATE()) / Kostenintervall)
+        Endkosten = Kostenwert * (DATEDIFF(MINUTE, Startzeit, GETDATE()) / Kostenintervall)
     FROM Gerätenutzung
     JOIN Gebühren
         ON Gerätenutzung.Gerätename = Gebühren.Gerätename
@@ -277,7 +278,7 @@ RETURN (
         ON Geräte.Gerätename = Geräteschulung.Gerätename
         AND Vorname = @Vorname
         AND Nachname = @Nachname
-    WHERE Einführungspflicht = 'Ja'
+    WHERE Einweisungspflicht = 'Ja'
 );
 GO
 -- drop function BenutzerGeräteschulung;
