@@ -27,10 +27,10 @@ internal sealed class JobBookingRequest {
     [JsonPropertyName("Gerät")]
     public string? Device { get; set; }
 
-    [JsonPropertyName("Activity")]
+    [JsonPropertyName("Aktivität")]
     public string? Activity { get; set; }
 
-    [JsonPropertyName("Duration")]
+    [JsonPropertyName("Minuten")]
     public int? Duration { get; set; }
 }
 
