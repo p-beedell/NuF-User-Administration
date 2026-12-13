@@ -1,7 +1,7 @@
 ﻿using Microsoft.Data.SqlClient;
 using System.Data;
 
-namespace NuF_User_Administration {
+namespace NuF_BenutzerAdmin {
 	public partial class EinweisungErfassen : Form {
 		private readonly string _connectionString;
 

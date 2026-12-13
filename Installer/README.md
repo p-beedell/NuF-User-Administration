@@ -9,10 +9,10 @@
 .\build-installer.ps1
 ```
 
-The script publishes a self-contained `win-x64` application and creates:
+The script publishes a self-contained `win-x64` application to `publish\benutzeradmin-win-x64` and creates:
 
 ```text
-installer-output\NuF-User-Administration-Setup.exe
+installer-output\NuF_BenutzerAdmin-Setup.exe
 ```
 
-The installer includes the generated `.exe.config` file, including the configured SQL connection string and listener settings.
+The installer includes the generated `.exe.config` file, including the configured SQL connection string and listener settings. When updating an existing installation, Inno Setup may reuse its previous installation directory; choose a different directory during setup if needed.

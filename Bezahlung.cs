@@ -5,7 +5,7 @@ using System.Data;
 using System.Diagnostics;
 using System.Globalization;
 
-namespace NuF_User_Administration {
+namespace NuF_BenutzerAdmin {
 	public partial class Bezahlung : Form {
 		private readonly string _connectionString;
 		private readonly string _firstName;

@@ -3,11 +3,11 @@
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
     <TargetFramework>net10.0-windows</TargetFramework>
-    <RootNamespace>NuF_User_Administration</RootNamespace>
+    <RootNamespace>NuF_BenutzerAdmin</RootNamespace>
     <Nullable>enable</Nullable>
     <UseWindowsForms>true</UseWindowsForms>
     <ImplicitUsings>enable</ImplicitUsings>
-    <StartupObject>NuF_User_Administration.Program</StartupObject>
+    <StartupObject>NuF_BenutzerAdmin.Program</StartupObject>
     <ApplicationIcon>DeviceImages\BuzUserAdministration.ico</ApplicationIcon>
     <ForceDesignerDpiUnaware>true</ForceDesignerDpiUnaware>
   </PropertyGroup>

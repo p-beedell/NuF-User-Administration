@@ -7,7 +7,7 @@ using System.Net;
 using System.Net.Mail;
 using System.Security.Principal;
 
-namespace NuF_User_Administration {
+namespace NuF_BenutzerAdmin {
     public partial class MainForm : Form {
         private readonly string _connectionString = GetConnectionString();
         // Get the connection string from the configuration file, throw an exception if it's missing

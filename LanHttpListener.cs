@@ -3,7 +3,7 @@ using System.Text;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 
-namespace NuF_User_Administration;
+namespace NuF_BenutzerAdmin;
 
 // Represents an API request with action, device, token ID properties and (optionally) activity and minutes properties
 internal sealed class ApiRequest {

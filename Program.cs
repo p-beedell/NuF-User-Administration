@@ -1,6 +1,6 @@
 using System.Globalization;
 
-namespace NuF_User_Administration {
+namespace NuF_BenutzerAdmin {
 	internal static class Program {
 		/// <summary>
 		///  The main entry point for the application.

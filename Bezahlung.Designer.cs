@@ -1,4 +1,4 @@
-﻿namespace NuF_User_Administration {
+﻿namespace	NuF_BenutzerAdmin {
 	partial class Bezahlung {
 		/// <summary>
 		/// Required designer variable.

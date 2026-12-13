@@ -1,6 +1,6 @@
 using System.Runtime.InteropServices;
 
-namespace NuF_User_Administration {
+namespace NuF_BenutzerAdmin {
 	internal sealed class RfidProximityReader : IDisposable {
 		private const uint ScardSucceed = 0x00000000;
 		private const uint ScardShareShared = 0x00000002;

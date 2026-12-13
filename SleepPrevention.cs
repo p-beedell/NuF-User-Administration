@@ -1,6 +1,6 @@
 using System.Runtime.InteropServices;
 
-namespace NuF_User_Administration
+namespace NuF_BenutzerAdmin
 {
 	/// <summary>
 	/// Helper class to prevent the PC from entering sleep mode while the application is running.

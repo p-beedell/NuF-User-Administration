@@ -3,7 +3,7 @@ using System.Text;
 using System.Text.Json;
 using Microsoft.Data.SqlClient;
 
-namespace NuF_User_Administration;
+namespace NuF_BenutzerAdmin;
 
 // Pushes the active master token list to every access point that has an ESP32 address
 internal sealed class MasterTokenPusher {
