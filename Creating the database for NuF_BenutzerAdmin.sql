@@ -311,5 +311,14 @@ select * from Geräte
 select * from Gerätenutzung
 select * from Benutzer
 select * from Geräteschulung
-*/
 
+
+SELECT Gerätename, TokenId 
+FROM Gerätenutzung 
+JOIN Benutzer
+    ON Gerätenutzung.Vorname = Benutzer.Vorname
+    AND Gerätenutzung.Nachname = Benutzer.Nachname
+WHERE Endzeit IS NULL
+
+
+*/

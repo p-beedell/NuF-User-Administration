@@ -26,6 +26,7 @@ namespace NuF_User_Administration {
         private string? _lastProcessedUid;
         // Device name used for the hall (Räumlichkeit) check-in/check-out
         private const string HallDevice = "Räumlichkeit";
+
         // Constructor for the form, initializes components and sets up the Load event handler
         public MainForm() {
             InitializeComponent();
@@ -41,8 +42,37 @@ namespace NuF_User_Administration {
             FormClosing += MainForm_FormClosing; // Allow sleep when form is closing
         }
 
-        // Allow the PC to sleep again when the application closes
+        // Event handler for the form closing event, checks for active device usage sessions and ends them, allows the PC to sleep again
         private void MainForm_FormClosing(object? sender, FormClosingEventArgs e) {
+            // Check if any user has any active device usage sessions on devices including the hall device, and if so, end those sessions
+            using var conn = new SqlConnection(_connectionString);
+            conn.Open();
+            var devices = new List<(string DeviceName, string TokenId)>();
+            using (var cmdCheck = new SqlCommand(
+                    "SELECT Gerätename, TokenId " +
+                    "FROM Gerätenutzung " +
+                    "JOIN Benutzer ON Gerätenutzung.Vorname = Benutzer.Vorname AND Gerätenutzung.Nachname = Benutzer.Nachname " +
+                    "WHERE Endzeit IS NULL", conn)) {
+                using (var openSessions = cmdCheck.ExecuteReader()) {
+                    while (openSessions.Read()) {
+                        devices.Add((
+                            openSessions["Gerätename"].ToString() ?? string.Empty,
+                            openSessions["TokenId"].ToString() ?? string.Empty
+                        ));
+                    }
+                }
+            }
+            foreach (var device in devices) {
+                MessageBox.Show($"Offene Sitzung auf Gerät: {device.DeviceName} wird jetzt beendet.", "Info - noch offene Sitzung!", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                using (var cmdExec = new SqlCommand(
+                    "EXEC GeräteNutzungBeenden @TokenId, @OpenDevice", conn)) {
+                    cmdExec.Parameters.Add(new SqlParameter("@TokenId", SqlDbType.NVarChar, 100) { Value = device.TokenId });
+                    cmdExec.Parameters.Add(new SqlParameter("@OpenDevice", SqlDbType.NVarChar, 100) { Value = device.DeviceName });
+                    cmdExec.ExecuteNonQuery();
+                }
+            }
+
+            // Allow the PC to sleep again when the application closes
             rfidTimer.Stop();
             _rfidReader?.Dispose();
             SleepPrevention.AllowSleep();
@@ -370,7 +400,8 @@ namespace NuF_User_Administration {
                 FillListOfExistingUserLastNames();
                 FillListOfMembershipTypes(); // Fill the ListBox with membership types	
                 LoadImagesForDevices(); // Load images for devices
-                                        // Call this when initializing/loading picture boxes (e.g., in LoadImagesForDevices)
+
+                 // Call this when initializing/loading picture boxes (e.g., in LoadImagesForDevices)
                 foreach (PictureBox pbDevice in gbGeräte.Controls.OfType<PictureBox>()) {
                     // avoid double-subscription
 #pragma warning disable CS8622 // Nullability of reference types in type of parameter doesn't match the target delegate (possibly because of nullability attributes).
@@ -379,7 +410,9 @@ namespace NuF_User_Administration {
 #pragma warning restore CS8622 // Nullability of reference types in type of parameter doesn't match the target delegate (possibly because of nullability attributes).
                     pbDevice.Cursor = Cursors.Hand;
                 }
-                if (!IsRunningAsAdministrator()) { // Check if the application is running with administrative privileges
+
+                // Check if the application is running with administrative privileges
+                if (IsRunningAsAdministrator()) { 
                     bDataDirect.Visible = true; // Show the button for direct database access
                     bShowPayment.Visible = true; // Show the payment button
                     bPushMasterTokens.Visible = true; // Show the button for pushing offline tokens
@@ -394,19 +427,15 @@ namespace NuF_User_Administration {
         // Check for users that currently have an assigned token and show them in the list
         private void CheckForActiveUsers() {
             lbUsersWithTokens.Items.Clear();
-
             using var conn = new SqlConnection(_connectionString);
             conn.Open();
-
             const string sql = "SELECT Vorname, Nachname FROM Benutzer WHERE TokenId IS NOT NULL ORDER BY Nachname, Vorname";
             using var cmd = new SqlCommand(sql, conn);
             using var rdr = cmd.ExecuteReader();
-
             while (rdr.Read()) {
                 var firstName = rdr["Vorname"]?.ToString() ?? string.Empty;
                 var lastName = rdr["Nachname"]?.ToString() ?? string.Empty;
                 var displayName = $"{firstName} {lastName}".Trim();
-
                 if (!string.IsNullOrWhiteSpace(displayName)) {
                     lbUsersWithTokens.Items.Add(displayName);
                 }
@@ -425,9 +454,7 @@ namespace NuF_User_Administration {
                         bmp.MakeTransparent(System.Drawing.Color.White);
                         pbDevice.Image?.Dispose();
                         pbDevice.Image = bmp;
-
-                        // Add the tooltip text
-                        _deviceToolTip.SetToolTip(pbDevice, deviceName);
+                        _deviceToolTip.SetToolTip(pbDevice, deviceName); // Add the tooltip text
                     }
                     catch (Exception ex) {
                         MessageBox.Show($"Error loading image for device '{deviceName}': {ex.Message}", "Error", MessageBoxButtons.OK, MessageBoxIcon.Error);
@@ -777,6 +804,31 @@ namespace NuF_User_Administration {
             if (string.IsNullOrEmpty(firstName) || string.IsNullOrEmpty(lastName)) {
                 // MessageBox.Show($"Benutzer mit Token-ID '{TokenId}' nicht gefunden.", "Fehler", MessageBoxButtons.OK, MessageBoxIcon.Error);
                 return;
+            }
+            // Check if the user has any active device usage sessions on devices other than the hall device, and if so, end those sessions
+            var devices = new List<string>();
+            using (var cmdCheck = new SqlCommand(
+                "SELECT Gerätename FROM Gerätenutzung " +
+                "WHERE Gerätename != @HallDevice AND Vorname = @Firstname " +
+                "AND Nachname = @Lastname AND Endzeit IS NULL", conn)) {
+                cmdCheck.Parameters.Add(new SqlParameter("@HallDevice", SqlDbType.NVarChar, 100) { Value = HallDevice });
+                cmdCheck.Parameters.Add(new SqlParameter("@Firstname", SqlDbType.NVarChar, 100) { Value = firstName });
+                cmdCheck.Parameters.Add(new SqlParameter("@Lastname", SqlDbType.NVarChar, 100) { Value = lastName });
+
+                using (var openSessions = cmdCheck.ExecuteReader()) {
+                    while (openSessions.Read()) {
+                        devices.Add(openSessions["Gerätename"].ToString() ?? string.Empty);
+                    }
+                } // Reader closes here
+            }
+            foreach (var deviceName in devices) {
+                MessageBox.Show($"Offene Sitzung auf Gerät: {deviceName} wird jetzt beendet.", "Info - noch offene Sitzung!", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                using (var cmdExec = new SqlCommand(
+                    "EXEC GeräteNutzungBeenden @TokenId, @OpenDevice", conn)) {
+                    cmdExec.Parameters.Add(new SqlParameter("@TokenId", SqlDbType.NVarChar, 100) { Value = TokenId });
+                    cmdExec.Parameters.Add(new SqlParameter("@OpenDevice", SqlDbType.NVarChar, 100) { Value = deviceName });
+                    cmdExec.ExecuteNonQuery();
+                }
             }
             // Stop booking time on the device 'Räumlichkeit' usage
             using (var cmdExec = new SqlCommand("EXEC GeräteNutzungBeenden @TokenId, " + HallDevice, conn)) {
