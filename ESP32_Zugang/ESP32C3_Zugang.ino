@@ -30,7 +30,7 @@ const uint8_t BUZZER_PIN = 3;
 const uint8_t LED_STRIP_PIN = 2;
 const uint8_t SSR_PIN = 8;
 const uint8_t OUT_OF_SERVICE_PIN = 21;
-const uint16_t LED_COUNT = 9;
+const uint16_t LED_COUNT = 16;
 const uint8_t LED_BRIGHTNESS = 32;
 const unsigned long LED_FRAME_MS = 50;
 const unsigned long STATUS_BURST_MS = 1000;
@@ -220,11 +220,17 @@ void updateStatusBurst() {
 	if (millis() - lastLedFrame < LED_FRAME_MS) return;
 	lastLedFrame = millis();
 
-	for (uint16_t i = 0; i < LED_COUNT; i++) {
-		long distance = abs((long)i * 2 - ((long)LED_COUNT - 1));
-		uint8_t intensity = distance * STATUS_BURST_MS / LED_COUNT <= elapsed * 2
-			? random(100, 256) : 0;
-		ledStrip.setPixelColor(i, ledStrip.Color(statusApproved ? 0 : intensity, statusApproved ? intensity : 0, 0));
+	const uint8_t tailLength = 5;
+	const uint8_t tailIntensity[tailLength] = { 255, 140, 75, 35, 15 };
+	uint16_t head = (elapsed / LED_FRAME_MS) % LED_COUNT;
+	ledStrip.clear();
+	for (uint8_t trail = 0; trail < tailLength; trail++) {
+		uint16_t pixel = (head + LED_COUNT - trail) % LED_COUNT;
+		uint8_t intensity = tailIntensity[trail];
+		ledStrip.setPixelColor(pixel, ledStrip.Color(
+			statusApproved ? 0 : intensity,
+			statusApproved ? intensity : 0,
+			0));
 	}
 	ledStrip.show();
 }
