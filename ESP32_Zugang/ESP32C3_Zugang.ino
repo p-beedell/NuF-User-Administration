@@ -9,16 +9,20 @@
 #include <Preferences.h>
 #include <vector>
 
+// Each instance must be configured with the name of the device is controlling access to
 const char BuZ_DEVICE[] = "Bandsäge";
 
+// The following three variable define how the access point communicates with the host system
 //const char WIFI_SSID[] = "NuF-Team";
 //const char WIFI_PASSWORD[] = "74684900175801874942";
 //const char HOST_URL[] = "http://192.168.178.78:5080/api/parse";
 
+// The following definitions are only relevant for development purposes and should be removed in production!
 const char WIFI_SSID[] = "FRITZ!Box 6591 Cable YC"; // Private
 const char WIFI_PASSWORD[] = "01375639853553665919"; // Private
 const char HOST_URL[] = "http://192.168.178.60:5080/api/parse"; // Private
 
+// These constants define the pin assignments of the ESP32C3 - wiring of access points must respect this layout!
 const uint8_t RC522_SCK_PIN = 9;
 const uint8_t RC522_MISO_PIN = 5;
 const uint8_t RC522_MOSI_PIN = 6;
@@ -30,6 +34,8 @@ const uint8_t BUZZER_PIN = 3;
 const uint8_t LED_STRIP_PIN = 2;
 const uint8_t SSR_PIN = 8;
 const uint8_t OUT_OF_SERVICE_PIN = 21;
+
+// These constants control the behaviour of the human interface 
 const uint16_t LED_COUNT = 16;
 const uint8_t LED_BRIGHTNESS = 32;
 const unsigned long LED_FRAME_MS = 50;
@@ -41,10 +47,12 @@ const uint8_t OLED_CHARS_PER_LINE = 21;
 const uint8_t OLED_MAX_BODY_LINES = 6;
 const unsigned long CARD_REMOVED_TIMEOUT_MS = 1000;
 
+// Initalisation of the token reader, OLED display and the LED ring
 MFRC522 mfrc522(RC522_SS_PIN, RC522_RST_PIN);
 U8G2_SSD1309_128X64_NONAME0_F_HW_I2C display(U8G2_R0, U8X8_PIN_NONE, OLED_SCL_PIN, OLED_SDA_PIN);
 Adafruit_NeoPixel ledStrip(LED_COUNT, LED_STRIP_PIN, NEO_GRB + NEO_KHZ800);
 
+// Variables used to control the token reader
 String lastUid;
 unsigned long lastCardSeen = 0;
 unsigned long presentSince = 0;
@@ -57,10 +65,30 @@ bool serviceLockActive = false;
 bool waitForCardRemoval = false;
 bool terminationFailed = false;
 unsigned long noCardSince = 0;
+
+// Variables used to manage the master token UIDs
 std::vector<String> masterTokens;
 WebServer server(80);
 Preferences preferences;
 
+// Establish a WiFi connection to the BuZ host
+bool connectWifi() {
+	showMessage("WLAN", String("Verbinde mit ") + WIFI_SSID);
+	WiFi.mode(WIFI_STA);
+	WiFi.begin(WIFI_SSID, WIFI_PASSWORD);
+	unsigned long start = millis();
+	while (WiFi.status() != WL_CONNECTED && millis() - start < 15000) {
+		delay(250);
+	}
+	if (WiFi.status() == WL_CONNECTED) {
+		showMessage("WLAN", "Verbunden: " + WiFi.localIP().toString());
+		return true;
+	}
+	showMessage("WLAN", "Verbindung fehlgeschlagen");
+	return false;
+}
+
+// Manage a WiFi signal strength indicator
 uint8_t wifiBars = 0;
 unsigned long lastWifiIndicatorUpdate = 0;
 
@@ -96,6 +124,7 @@ void refreshWifiIndicator() {
 	}
 }
 
+// Logic to display messages in the OLED
 void showMessage(const String& title, const String& text) {
 	display.clearBuffer();
 	display.setDrawColor(1);
@@ -103,7 +132,6 @@ void showMessage(const String& title, const String& text) {
 	display.setClipWindow(0, 0, 112, OLED_HEIGHT);
 	display.drawStr(0, 7, title.c_str());
 	display.setMaxClipWindow();
-
 	int lines = 0;
 	int column = 0;
 	for (size_t i = 0; i < text.length() && lines < OLED_MAX_BODY_LINES; i++) {
@@ -123,22 +151,7 @@ void showMessage(const String& title, const String& text) {
 	display.sendBuffer();
 }
 
-bool connectWifi() {
-	showMessage("WLAN", String("Verbinde mit ") + WIFI_SSID);
-	WiFi.mode(WIFI_STA);
-	WiFi.begin(WIFI_SSID, WIFI_PASSWORD);
-	unsigned long start = millis();
-	while (WiFi.status() != WL_CONNECTED && millis() - start < 15000) {
-		delay(250);
-	}
-	if (WiFi.status() == WL_CONNECTED) {
-		showMessage("WLAN", "Verbunden: " + WiFi.localIP().toString());
-		return true;
-	}
-	showMessage("WLAN", "Verbindung fehlgeschlagen");
-	return false;
-}
-
+// Convert a token's UID to hexadecimal to improve readability 
 String uidToHex(const MFRC522::Uid& uid) {
 	String result;
 	for (byte i = 0; i < uid.size; i++) {
@@ -149,6 +162,7 @@ String uidToHex(const MFRC522::Uid& uid) {
 	return result;
 }
 
+// Logic to manage master token UIDs to the non-volatile memory
 void parseTokens(const String& body, std::vector<String>& out) {
 	out.clear();
 	int start = body.indexOf('[');
@@ -203,6 +217,7 @@ void handleMasterTokens() {
 	Serial.println("Master-Tokens aktualisiert: " + String(masterTokens.size()));
 }
 
+// Logic to control the LED ring
 unsigned long lastLedFrame = 0;
 unsigned long statusBurstStarted = 0;
 bool statusBurstActive = false;
@@ -219,7 +234,6 @@ void updateStatusBurst() {
 	}
 	if (millis() - lastLedFrame < LED_FRAME_MS) return;
 	lastLedFrame = millis();
-
 	const uint8_t tailLength = 5;
 	const uint8_t tailIntensity[tailLength] = { 255, 140, 75, 35, 15 };
 	uint16_t head = (elapsed / LED_FRAME_MS) % LED_COUNT;
@@ -249,6 +263,12 @@ void startIdleStrip() {
 	ledStrip.show();
 }
 
+void setStripColor(uint8_t red, uint8_t green, uint8_t blue) {
+	ledStrip.fill(ledStrip.Color(red, green, blue));
+	ledStrip.show();
+}
+
+// Logic to control the buzzer
 void playTone(unsigned int freq, unsigned long ms) {
 	if (freq == 0) {
 		ledcWriteTone(BUZZER_PIN, 0);
@@ -284,33 +304,12 @@ void playBaah() {
 	playTone(0, 150);
 }
 
-void setStripColor(uint8_t red, uint8_t green, uint8_t blue) {
-	ledStrip.fill(ledStrip.Color(red, green, blue));
-	ledStrip.show();
-}
-
-void drawSmiley(bool happy) {
-	display.clearBuffer();
-	display.setDrawColor(1);
-	display.drawCircle(64, 32, 30);
-	display.drawDisc(50, 24, 4);
-	display.drawDisc(78, 24, 4);
-	for (int16_t dx = -18; dx < 18; dx++) {
-		int16_t y1 = !happy ? 34 + (dx * dx) / 24 : 50 - (dx * dx) / 24;
-		int16_t y2 = !happy ? 34 + ((dx + 1) * (dx + 1)) / 24 : 50 - ((dx + 1) * (dx + 1)) / 24;
-		display.drawLine(64 + dx, y1, 64 + dx + 1, y2);
-		display.drawLine(64 + dx, y1 + 1, 64 + dx + 1, y2 + 1);
-	}
-	drawWifiIndicator();
-	display.sendBuffer();
-}
-
+// Access control logic: ask BuZ if this user (token UID) is valid
 bool sendRequest(const String& aktion, const String& geraet, const String& tokenId) {
 	String body = "{\"Aktion\":\"" + aktion + "\",\"Gerät\":\"" + geraet + "\",\"TokenId\":\"" + tokenId + "\"}";
 	Serial.println("HTTP POST");
 	Serial.println(body);
 	//showMessage("Zugang", "Anfrage wird gesendet...");
-
 	HTTPClient http;
 	http.begin(HOST_URL);
 	http.addHeader("Content-Type", "application/json; charset=utf-8");
@@ -360,41 +359,6 @@ void updateTimer() {
 	display.sendBuffer();
 }
 
-const uint8_t RIPPLE_COUNT = 4;
-const uint8_t RIPPLE_MAX_RADIUS = 36;
-
-struct Ripple {
-	int16_t x;
-	int16_t y;
-	uint8_t radius;
-	bool active;
-};
-
-Ripple ripples[RIPPLE_COUNT];
-
-void showRipples() {
-	static unsigned long lastFrame = 0;
-	if (millis() - lastFrame < 80) return;
-	lastFrame = millis();
-
-	for (uint8_t i = 0; i < RIPPLE_COUNT; i++) {
-		if (!ripples[i].active && random(4) == 0) {
-			ripples[i] = { (int16_t)random(OLED_WIDTH), (int16_t)random(14, OLED_HEIGHT), 1, true };
-		}
-	}
-
-	display.clearBuffer();
-	display.setDrawColor(1);
-	for (uint8_t i = 0; i < RIPPLE_COUNT; i++) {
-		if (!ripples[i].active) continue;
-		display.drawCircle(ripples[i].x, ripples[i].y, ripples[i].radius);
-		ripples[i].radius += 2;
-		if (ripples[i].radius > RIPPLE_MAX_RADIUS) ripples[i].active = false;
-	}
-	drawWifiIndicator();
-	display.sendBuffer();
-}
-
 void endCurrentSession() {
 	digitalWrite(SSR_PIN, LOW);
 	if (serverSessionOpen) {
@@ -407,6 +371,54 @@ void endCurrentSession() {
 	accessDenied = false;
 	lastWasMaster = false;
 	lastUid = "";
+}
+
+// Logic for the OLED display
+const uint8_t RIPPLE_COUNT = 4;
+const uint8_t RIPPLE_MAX_RADIUS = 36;
+struct Ripple {
+	int16_t x;
+	int16_t y;
+	uint8_t radius;
+	bool active;
+};
+Ripple ripples[RIPPLE_COUNT];
+
+void showRipples() {
+	static unsigned long lastFrame = 0;
+	if (millis() - lastFrame < 80) return;
+	lastFrame = millis();
+	for (uint8_t i = 0; i < RIPPLE_COUNT; i++) {
+		if (!ripples[i].active && random(4) == 0) {
+			ripples[i] = { (int16_t)random(OLED_WIDTH), (int16_t)random(14, OLED_HEIGHT), 1, true };
+		}
+	}
+	display.clearBuffer();
+	display.setDrawColor(1);
+	for (uint8_t i = 0; i < RIPPLE_COUNT; i++) {
+		if (!ripples[i].active) continue;
+		display.drawCircle(ripples[i].x, ripples[i].y, ripples[i].radius);
+		ripples[i].radius += 2;
+		if (ripples[i].radius > RIPPLE_MAX_RADIUS) ripples[i].active = false;
+	}
+	drawWifiIndicator();
+	display.sendBuffer();
+}
+
+void drawSmiley(bool happy) {
+	display.clearBuffer();
+	display.setDrawColor(1);
+	display.drawCircle(64, 32, 30);
+	display.drawDisc(50, 24, 4);
+	display.drawDisc(78, 24, 4);
+	for (int16_t dx = -18; dx < 18; dx++) {
+		int16_t y1 = !happy ? 34 + (dx * dx) / 24 : 50 - (dx * dx) / 24;
+		int16_t y2 = !happy ? 34 + ((dx + 1) * (dx + 1)) / 24 : 50 - ((dx + 1) * (dx + 1)) / 24;
+		display.drawLine(64 + dx, y1, 64 + dx + 1, y2);
+		display.drawLine(64 + dx, y1 + 1, 64 + dx + 1, y2 + 1);
+	}
+	drawWifiIndicator();
+	display.sendBuffer();
 }
 
 void showOutOfService() {
@@ -430,18 +442,17 @@ void startOfflineServices() {
 	offlineServicesStarted = true;
 }
 
+// Initialisation of all the components
 void setup() {
 	pinMode(OUT_OF_SERVICE_PIN, INPUT_PULLDOWN);
 	digitalWrite(SSR_PIN, LOW);
 	pinMode(SSR_PIN, OUTPUT);
 	Serial.begin(115200);
-	pinMode(OUT_OF_SERVICE_PIN, INPUT_PULLDOWN);
 
 	ledStrip.begin();
 	ledStrip.setBrightness(LED_BRIGHTNESS);
 	ledStrip.clear();
 	ledStrip.show();
-
 	if (!Wire.begin(OLED_SDA_PIN, OLED_SCL_PIN)) {
 		Serial.println("OLED: I2C-Initialisierung fehlgeschlagen");
 		while (true) delay(1000);
@@ -453,19 +464,18 @@ void setup() {
 	}
 	display.setI2CAddress(OLED_ADDRESS << 1);
 	display.begin();
-
 	if (!ledcAttach(BUZZER_PIN, 1000, 10)) {
 		Serial.println("Summer: PWM-Initialisierung fehlgeschlagen");
 	}
 	SPI.begin(RC522_SCK_PIN, RC522_MISO_PIN, RC522_MOSI_PIN, RC522_SS_PIN);
 	mfrc522.PCD_Init();
-
 	if (connectWifi()) {
 		startOfflineServices();
 	}
 	startIdleStrip();
 }
 
+// The main loop - handle a token when it is presented
 void loop() {
 	if (digitalRead(OUT_OF_SERVICE_PIN) == HIGH) {
 		digitalWrite(SSR_PIN, LOW);
@@ -548,7 +558,6 @@ void loop() {
 	if (offlineServicesStarted) {
 		server.handleClient();
 	}
-
 	if (mfrc522.PICC_IsNewCardPresent() && mfrc522.PICC_ReadCardSerial()) {
 		String uid = uidToHex(mfrc522.uid);
 		lastCardSeen = millis();
@@ -574,7 +583,6 @@ void loop() {
 				sendRequest("Zugangsanfrage", BuZ_DEVICE, uid);
 			}
 		}
-
 		mfrc522.PICC_HaltA();
 		mfrc522.PCD_StopCrypto1();
 	}
@@ -591,7 +599,6 @@ void loop() {
 			startIdleStrip();
 		}
 	}
-
 	if (lastUid.length() > 0) {
 		updateStatusBurst();
 		updateTimer();

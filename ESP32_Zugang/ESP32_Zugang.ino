@@ -5,7 +5,6 @@
 #include <Wire.h>
 #include <Adafruit_GFX.h>
 #include <Adafruit_SSD1306.h>
-#include <ESPmDNS.h>
 #include <WebServer.h>
 #include <Preferences.h>
 #include <vector>
@@ -79,7 +78,6 @@ void showMessage(const String& title, const String& text) {
 bool connectWifi() {
 	showMessage("WLAN", String("Verbinde mit ") + WIFI_SSID);
 	WiFi.mode(WIFI_STA);
-	WiFi.setHostname(BuZ_DEVICE);
 	WiFi.begin(WIFI_SSID, WIFI_PASSWORD);
 	unsigned long start = millis();
 	while (WiFi.status() != WL_CONNECTED && millis() - start < 15000) {
@@ -88,9 +86,6 @@ bool connectWifi() {
 	}
 	if (WiFi.status() == WL_CONNECTED) {
 		showMessage("WLAN", "Verbunden: " + WiFi.localIP().toString());
-		if (MDNS.begin(BuZ_DEVICE)) {
-			Serial.println("mDNS started");
-		}
 		return true;
 	}
 	showMessage("WLAN", "Verbindung fehlgeschlagen");
