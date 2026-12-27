@@ -1,0 +1,125 @@
+﻿<Window x:Class="NuF.UserAdministration.Wpf.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="BuZ - Benutzerverwaltung" Height="900" Width="1380" MinHeight="700" MinWidth="1100"
+        WindowStartupLocation="CenterScreen" Loaded="Window_Loaded" Closing="Window_Closing">
+    <Window.Resources>
+        <Style TargetType="TextBox">
+            <Setter Property="Margin" Value="4,2,10,7" />
+            <Setter Property="Padding" Value="5" />
+            <Setter Property="VerticalContentAlignment" Value="Center" />
+        </Style>
+        <Style TargetType="ComboBox">
+            <Setter Property="Margin" Value="4,2,10,7" />
+            <Setter Property="Padding" Value="4" />
+        </Style>
+        <Style TargetType="Button">
+            <Setter Property="Margin" Value="4" />
+            <Setter Property="Padding" Value="10,6" />
+            <Setter Property="MinHeight" Value="32" />
+        </Style>
+        <Style TargetType="GroupBox">
+            <Setter Property="Margin" Value="6" />
+            <Setter Property="Padding" Value="8" />
+        </Style>
+    </Window.Resources>
+    <Grid Margin="10">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+        <DockPanel Grid.Row="0" Margin="8,2,8,8">
+            <TextBlock Text="BENUTZERVERWALTUNG" FontSize="22" FontWeight="Bold" VerticalAlignment="Center" />
+            <StackPanel Orientation="Horizontal" DockPanel.Dock="Right" VerticalAlignment="Center">
+                <TextBlock Text="RFID:" VerticalAlignment="Center" Margin="4" />
+                <TextBox x:Name="RfidStatus" Width="400" IsReadOnly="True" Margin="4" />
+            </StackPanel>
+        </DockPanel>
+        <Grid Grid.Row="1">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="390" />
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="265" />
+            </Grid.ColumnDefinitions>
+            <ScrollViewer Grid.Column="0" VerticalScrollBarVisibility="Auto">
+                <StackPanel>
+                    <GroupBox Header="Benutzerdaten">
+                        <Grid>
+                            <Grid.ColumnDefinitions><ColumnDefinition Width="115"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/>
+                                <RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/>
+                                <RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/>
+                            </Grid.RowDefinitions>
+                            <TextBlock Grid.Row="0" Text="Vorname" VerticalAlignment="Center" Margin="4"/><ComboBox x:Name="FirstNameBox" Grid.Row="0" Grid.Column="1" IsEditable="True" IsTextSearchEnabled="True" SelectionChanged="Name_Changed" LostKeyboardFocus="Name_LostKeyboardFocus"/>
+                            <TextBlock Grid.Row="1" Text="Nachname" VerticalAlignment="Center" Margin="4"/><ComboBox x:Name="LastNameBox" Grid.Row="1" Grid.Column="1" IsEditable="True" IsTextSearchEnabled="True" SelectionChanged="Name_Changed" LostKeyboardFocus="Name_LostKeyboardFocus"/>
+                            <TextBlock Grid.Row="2" Text="E-Mail" VerticalAlignment="Center" Margin="4"/><TextBox x:Name="EmailBox" Grid.Row="2" Grid.Column="1"/>
+                            <TextBlock Grid.Row="3" Text="Telefon" VerticalAlignment="Center" Margin="4"/><TextBox x:Name="PhoneBox" Grid.Row="3" Grid.Column="1"/>
+                            <TextBlock Grid.Row="4" Text="PLZ" VerticalAlignment="Center" Margin="4"/><TextBox x:Name="PostalCodeBox" Grid.Row="4" Grid.Column="1"/>
+                            <TextBlock Grid.Row="5" Text="Startdatum" VerticalAlignment="Center" Margin="4"/><DatePicker x:Name="JoinDatePicker" Grid.Row="5" Grid.Column="1" Margin="4,2,10,7"/>
+                            <TextBlock Grid.Row="6" Text="Mitgliedschaft" VerticalAlignment="Center" Margin="4"/><ComboBox x:Name="MembershipBox" Grid.Row="6" Grid.Column="1"/>
+                            <TextBlock Grid.Row="7" Text="Kreditpunkte" VerticalAlignment="Center" Margin="4"/><TextBox x:Name="CreditsBox" Grid.Row="7" Grid.Column="1" IsReadOnly="True"/>
+                            <TextBlock Grid.Row="8" Text="Abo-Ende" VerticalAlignment="Center" Margin="4"/><TextBox x:Name="SubscriptionEndBox" Grid.Row="8" Grid.Column="1" IsReadOnly="True"/>
+                            <CheckBox x:Name="NewsletterBox" Grid.Row="9" Grid.ColumnSpan="2" Content="Newsletter abonnieren" Margin="4,4,4,8"/>
+                            <TextBlock Grid.Row="10" Text="Notizen" VerticalAlignment="Top" Margin="4"/><TextBox x:Name="NotesBox" Grid.Row="10" Grid.Column="1" Height="75" AcceptsReturn="True" TextWrapping="Wrap" VerticalContentAlignment="Top"/>
+                        </Grid>
+                    </GroupBox>
+                    <WrapPanel HorizontalAlignment="Center">
+                        <Button Content="Speichern" Click="SaveUser_Click" FontWeight="Bold"/>
+                        <Button Content="Formular drucken" Click="PrintUser_Click"/>
+                    </WrapPanel>
+                    <GroupBox Header="Mitgliedschaft und Zahlung">
+                        <WrapPanel>
+                            <Button Content="Zehnerkarte kaufen" Click="BuyCredits_Click"/>
+                            <Button Content="Abo (6 Monate) kaufen" Click="BuySubscription_Click"/>
+                            <Button Content="Offene Posten" Click="Payments_Click"/>
+                        </WrapPanel>
+                    </GroupBox>
+                </StackPanel>
+            </ScrollViewer>
+            <Grid Grid.Column="1">
+                <Grid.RowDefinitions><RowDefinition Height="*"/><RowDefinition Height="175"/></Grid.RowDefinitions>
+                <GroupBox Header="Geräteberechtigungen — grün: freigeschaltet, rot: Einweisung erforderlich" Grid.Row="0">
+                    <ScrollViewer VerticalScrollBarVisibility="Auto">
+                        <ItemsControl x:Name="DevicesList">
+                            <ItemsControl.ItemsPanel><ItemsPanelTemplate><UniformGrid Columns="3" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <Button Click="Device_Click" Tag="{Binding Name}" ToolTip="Klicken, um eine Einweisung zu erfassen" Margin="7" Padding="4" Background="{Binding PermissionBrush}">
+                                        <StackPanel>
+                                            <Image Source="{Binding ImagePath}" Height="105" Width="145" Stretch="Uniform"/>
+                                            <TextBlock Text="{Binding Name}" TextAlignment="Center" FontWeight="SemiBold" Margin="2"/>
+                                        </StackPanel>
+                                    </Button>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </ScrollViewer>
+                </GroupBox>
+                <GroupBox Header="Ein- und ausgecheckte Benutzer" Grid.Row="1">
+                    <ListBox x:Name="ActiveUsersList" BorderThickness="0"/>
+                </GroupBox>
+            </Grid>
+            <StackPanel Grid.Column="2">
+                <GroupBox Header="Verwaltung">
+                    <StackPanel>
+                        <Button Content="Datenbank direkt verwalten" Click="DirectData_Click"/>
+                        <Button Content="Master-Tokens an Zugangspunkte senden" Click="PushTokens_Click"/>
+                        <Button Content="Benutzerhandbuch öffnen" Click="Help_Click"/>
+                    </StackPanel>
+                </GroupBox>
+                <GroupBox Header="RFID-Token">
+                    <StackPanel>
+                        <TextBlock Text="Token am Lesegerät scannen, um ihn einem ausgewählten Benutzer zuzuordnen oder zurückzugeben." TextWrapping="Wrap" Margin="4"/>
+                        <TextBlock x:Name="TokenHint" Text="Warte auf Lesegerät …" TextWrapping="Wrap" Margin="4"/>
+                    </StackPanel>
+                </GroupBox>
+                <GroupBox Header="Status">
+                    <TextBlock x:Name="StatusText" Text="Bereit" TextWrapping="Wrap" Margin="4"/>
+                </GroupBox>
+            </StackPanel>
+        </Grid>
+        <StatusBar Grid.Row="2"><TextBlock x:Name="FooterStatus" Text="BuZ Benutzerverwaltung"/></StatusBar>
+    </Grid>
+</Window>
