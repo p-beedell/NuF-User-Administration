@@ -24,6 +24,7 @@ public partial class MainWindow : Window
     private static readonly string[] DeviceNames = ["Bandsäge", "Formatkreissäge", "Hobelmaschine", "Drechselbank", "Frästisch", "Shaper", "3D-Drücker", "Laserschneider", "Drehmaschine", "Fräsmaschine", "Bügelbandsäge", "Schweißgerät", HallDevice];
     private readonly string _connectionString;
     private readonly ObservableCollection<DeviceCard> _devices = [];
+    private readonly Dictionary<string, BitmapSource> _deviceImages = [];
     private readonly DispatcherTimer _rfidTimer = new() { Interval = TimeSpan.FromMilliseconds(500) };
     private RfidProximityReader? _rfidReader;
     private LanHttpListener? _listener;
@@ -52,11 +53,8 @@ public partial class MainWindow : Window
             RefreshDevices();
             LoadActiveUsers();
             var isAdministrator = IsRunningAsAdministrator();
-            foreach (var control in FindVisualChildren<Button>(this))
-            {
-                if (control.Content?.ToString() is "Datenbank direkt verwalten" or "Master-Tokens an Zugangspunkte senden")
-                    control.Visibility = isAdministrator ? Visibility.Visible : Visibility.Collapsed;
-            }
+            DirectDataButton.Visibility = isAdministrator ? Visibility.Visible : Visibility.Collapsed;
+            PushTokensButton.Visibility = isAdministrator ? Visibility.Visible : Visibility.Collapsed;
             try
             {
                 _rfidReader = new RfidProximityReader();
@@ -239,10 +237,28 @@ public partial class MainWindow : Window
         foreach (var name in DeviceNames)
         {
             bool? allowed = string.IsNullOrEmpty(_firstName) ? null : IsAllowed(name, _firstName, _lastName);
-            var imageFile = name == "Bandsäge" ? "Bandsäge.png" : name + ".png";
-            var path = System.IO.Path.Combine(AppContext.BaseDirectory, "DeviceImages", imageFile);
-            _devices.Add(new DeviceCard(name, File.Exists(path) ? new BitmapImage(new Uri(path)) : null, allowed));
+            var path = Path.Combine(AppContext.BaseDirectory, "DeviceImages", name + ".png");
+            _devices.Add(new DeviceCard(name, File.Exists(path) ? GetDeviceImage(path) : null, allowed));
         }
+    }
+
+    private BitmapSource GetDeviceImage(string path)
+    {
+        if (_deviceImages.TryGetValue(path, out var cached)) return cached;
+        var image = new BitmapImage(new Uri(path));
+        var converted = new FormatConvertedBitmap(image, PixelFormats.Bgra32, null, 0);
+        var stride = checked(converted.PixelWidth * 4);
+        var pixels = new byte[checked(stride * converted.PixelHeight)];
+        converted.CopyPixels(pixels, stride, 0);
+        for (var index = 0; index < pixels.Length; index += 4)
+        {
+            if (pixels[index] == 255 && pixels[index + 1] == 255 && pixels[index + 2] == 255)
+                pixels[index + 3] = 0;
+        }
+        var transparent = BitmapSource.Create(converted.PixelWidth, converted.PixelHeight, converted.DpiX, converted.DpiY, PixelFormats.Bgra32, null, pixels, stride);
+        transparent.Freeze();
+        _deviceImages.Add(path, transparent);
+        return transparent;
     }
 
     private bool IsAllowed(string device, string firstName, string lastName)
@@ -658,20 +674,22 @@ public partial class MainWindow : Window
     private static string ReadText(IDataRecord reader, string name) => reader[name] == DBNull.Value ? string.Empty : reader[name].ToString() ?? string.Empty;
 
     private static void ShowError(string message, Exception exception) => MessageBox.Show($"{message}\n{exception.Message}", "Fehler", MessageBoxButton.OK, MessageBoxImage.Error);
-
-    private static IEnumerable<T> FindVisualChildren<T>(DependencyObject parent) where T : DependencyObject
-    {
-        for (var index = 0; index < VisualTreeHelper.GetChildrenCount(parent); index++)
-        {
-            var child = VisualTreeHelper.GetChild(parent, index);
-            if (child is T target) yield return target;
-            foreach (var descendant in FindVisualChildren<T>(child)) yield return descendant;
-        }
-    }
 }
 
-internal sealed record DeviceCard(string Name, BitmapImage? Image, bool? IsAllowed)
+internal sealed record DeviceCard(string Name, BitmapSource? Image, bool? IsAllowed)
 {
     public ImageSource? ImagePath => Image;
-    public Brush PermissionBrush => IsAllowed is null ? Brushes.White : IsAllowed.Value ? Brushes.LightGreen : Brushes.LightCoral;
+    public Brush PermissionBrush => IsAllowed is null ? Brushes.White : IsAllowed.Value ? Brushes.LimeGreen : Brushes.LightCoral;
+    public int Row => Name is "Laserschneider" or "Drehmaschine" or "Fräsmaschine" or "Bügelbandsäge" or "Schweißgerät" or "Räumlichkeit" ? 1 : 0;
+    public int Column => Name switch
+    {
+        "Formatkreissäge" or "Laserschneider" => 0,
+        "Bandsäge" or "Drehmaschine" => 1,
+        "Hobelmaschine" or "Fräsmaschine" => 2,
+        "Drechselbank" or "Bügelbandsäge" => 3,
+        "Frästisch" or "Schweißgerät" => 4,
+        "Shaper" => 5,
+        "3D-Drücker" or "Räumlichkeit" => 6,
+        _ => throw new InvalidOperationException($"Unbekanntes Gerät: {Name}")
+    };
 }

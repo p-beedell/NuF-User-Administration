@@ -24,39 +24,36 @@ internal sealed class TrainingWindow : Window
         _firstName = firstName;
         _lastName = lastName;
         _device = device;
-        Title = "Einweisung dokumentieren";
-        Width = 430;
-        SizeToContent = SizeToContent.Height;
+        Title = "Dokumentieren Sie die Einweisung eines neuen Geräts.";
+        SizeToContent = SizeToContent.WidthAndHeight;
+        ResizeMode = ResizeMode.NoResize;
         WindowStartupLocation = WindowStartupLocation.CenterOwner;
-        var grid = new Grid { Margin = new Thickness(14) };
-        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(120) });
-        grid.ColumnDefinitions.Add(new ColumnDefinition());
-        for (var i = 0; i < 5; i++) grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-        AddRow(grid, 0, "Benutzer", new TextBlock { Text = $"{firstName} {lastName}", VerticalAlignment = VerticalAlignment.Center });
-        AddRow(grid, 1, "Gerät", new TextBlock { Text = device, VerticalAlignment = VerticalAlignment.Center });
-        AddRow(grid, 2, "Ausbilder", _trainer);
-        AddRow(grid, 3, "Schulungsdatum", _date);
-        var buttons = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right };
-        var save = new Button { Content = "Speichern", IsDefault = true, Margin = new Thickness(4), Padding = new Thickness(12, 6, 12, 6) };
+        var canvas = new Canvas { Width = 369, Height = 235, Background = SystemColors.ControlBrush };
+        Place(canvas, new TextBlock { Text = "Vorname" }, 12, 15, 80, 23);
+        Place(canvas, new TextBox { Text = firstName, IsReadOnly = true }, 98, 13, 262, 23);
+        Place(canvas, new TextBlock { Text = "Nachname" }, 12, 49, 80, 23);
+        Place(canvas, new TextBox { Text = lastName, IsReadOnly = true }, 98, 44, 262, 23);
+        Place(canvas, new TextBlock { Text = "Gerät" }, 12, 83, 80, 23);
+        Place(canvas, new TextBox { Text = device, IsReadOnly = true }, 98, 76, 262, 23);
+        Place(canvas, new TextBlock { Text = "Ausbilder" }, 12, 111, 80, 23);
+        Place(canvas, _trainer, 98, 107, 262, 23);
+        Place(canvas, new TextBlock { Text = "Schulungsdatum" }, 12, 156, 100, 23);
+        Place(canvas, _date, 115, 150, 136, 25);
+        Place(canvas, new TextBlock { Text = "Vergessen Sie nicht, die Unterschriften auf dem Anmeldeformular zu erfassen.", TextWrapping = TextWrapping.Wrap }, 12, 187, 240, 40);
+        var save = new Button { Content = "Speichern", IsDefault = true };
         save.Click += Save_Click;
-        var cancel = new Button { Content = "Abbrechen", IsCancel = true, Margin = new Thickness(4), Padding = new Thickness(12, 6, 12, 6) };
-        buttons.Children.Add(save);
-        buttons.Children.Add(cancel);
-        Grid.SetRow(buttons, 4);
-        Grid.SetColumnSpan(buttons, 2);
-        grid.Children.Add(buttons);
-        Content = grid;
+        Place(canvas, save, 269, 168, 91, 28);
+        Place(canvas, new Button { Content = "Abbrechen", IsCancel = true }, 269, 200, 91, 27);
+        Content = canvas;
     }
 
-    private static void AddRow(Grid grid, int row, string label, FrameworkElement control)
+    private static void Place(Canvas canvas, FrameworkElement element, double x, double y, double width, double height)
     {
-        var text = new TextBlock { Text = label, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(4, 8, 8, 8) };
-        control.Margin = new Thickness(4, 5, 4, 5);
-        Grid.SetRow(text, row);
-        Grid.SetRow(control, row);
-        Grid.SetColumn(control, 1);
-        grid.Children.Add(text);
-        grid.Children.Add(control);
+        element.Width = width;
+        element.Height = height;
+        Canvas.SetLeft(element, x);
+        Canvas.SetTop(element, y);
+        canvas.Children.Add(element);
     }
 
     private void Save_Click(object sender, RoutedEventArgs e)
@@ -92,19 +89,25 @@ internal sealed class CostWindow : Window
 
     public CostWindow(string description = "", string? cost = null)
     {
-        Title = "Kostenpunkt hinzufügen";
-        Width = 500;
-        SizeToContent = SizeToContent.Height;
+        Title = "Einen weiteren Kostenpunkt hinzufügen";
+        SizeToContent = SizeToContent.WidthAndHeight;
+        ResizeMode = ResizeMode.NoResize;
         WindowStartupLocation = WindowStartupLocation.CenterOwner;
         _description.Text = description;
         _cost.Text = cost ?? "0,00";
-        var panel = new StackPanel { Margin = new Thickness(14) };
-        panel.Children.Add(new TextBlock { Text = "Beschreibung", Margin = new Thickness(2) });
+        var panel = new Grid { Width = 523, Height = 206, Background = SystemColors.ControlBrush };
+        panel.RowDefinitions.Add(new RowDefinition { Height = new GridLength(27) });
+        panel.RowDefinitions.Add(new RowDefinition { Height = new GridLength(126) });
+        panel.RowDefinitions.Add(new RowDefinition());
+        panel.Children.Add(new TextBlock { Text = "Beschreibung: z.B. verbrauchte Materialien oder Schulungsgebühren", Margin = new Thickness(12, 8, 0, 0) });
+        _description.Margin = new Thickness(12, 0, 12, 0);
+        Grid.SetRow(_description, 1);
         panel.Children.Add(_description);
-        panel.Children.Add(new TextBlock { Text = "Betrag in Euro", Margin = new Thickness(2, 10, 2, 2) });
-        panel.Children.Add(_cost);
+        var bottom = new DockPanel { Margin = new Thickness(12, 8, 12, 8) };
+        Grid.SetRow(bottom, 2);
+        panel.Children.Add(bottom);
         var buttons = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right };
-        var save = new Button { Content = "Übernehmen", IsDefault = true, Margin = new Thickness(4), Padding = new Thickness(12, 6, 12, 6) };
+        var save = new Button { Content = "Fertig", IsDefault = true, Margin = new Thickness(4, 0, 4, 0), Padding = new Thickness(12, 4, 12, 4) };
         save.Click += (_, _) =>
         {
             if (Description.Length == 0 || !decimal.TryParse(_cost.Text, NumberStyles.Currency, CultureInfo.CurrentCulture, out var amount) || amount <= 0)
@@ -116,8 +119,14 @@ internal sealed class CostWindow : Window
             DialogResult = true;
         };
         buttons.Children.Add(save);
-        buttons.Children.Add(new Button { Content = "Abbrechen", IsCancel = true, Margin = new Thickness(4), Padding = new Thickness(12, 6, 12, 6) });
-        panel.Children.Add(buttons);
+        buttons.Children.Add(new Button { Content = "Abbrechen", IsCancel = true, Margin = new Thickness(4, 0, 0, 0), Padding = new Thickness(8, 4, 8, 4) });
+        DockPanel.SetDock(buttons, Dock.Right);
+        bottom.Children.Add(buttons);
+        bottom.Children.Add(new TextBlock { Text = "Rechnung:", VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 8, 0) });
+        _cost.Width = 88;
+        _cost.FontSize = 16;
+        bottom.Children.Add(_cost);
+        bottom.Children.Add(new TextBlock { Text = "Euro", VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(6, 0, 0, 0) });
         Content = panel;
     }
 }
@@ -127,9 +136,9 @@ internal sealed class PaymentWindow : Window
     private readonly string _connectionString;
     private readonly string _firstName;
     private readonly string _lastName;
-    private readonly DataGrid _grid = new() { IsReadOnly = true, AutoGenerateColumns = true, CanUserAddRows = false, Margin = new Thickness(4) };
-    private readonly TextBlock _total = new() { FontWeight = FontWeights.Bold, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(8) };
-    private readonly ComboBox _method = new() { MinWidth = 140, Margin = new Thickness(4), ItemsSource = new[] { "Bargeld", "PayPal", "Sonstige" }, SelectedIndex = -1 };
+    private readonly DataGrid _grid = new() { IsReadOnly = true, AutoGenerateColumns = true, CanUserAddRows = false };
+    private readonly TextBlock _total = new() { FontWeight = FontWeights.Bold, VerticalAlignment = VerticalAlignment.Center, TextAlignment = TextAlignment.Right };
+    private readonly ListBox _method = new() { ItemsSource = new[] { "Bargeld", "PayPal", "Sonstige" }, SelectedIndex = -1 };
     private DataTable _items = new();
 
     public PaymentWindow(string connectionString, string firstName, string lastName)
@@ -137,30 +146,30 @@ internal sealed class PaymentWindow : Window
         _connectionString = connectionString;
         _firstName = firstName;
         _lastName = lastName;
-        Title = $"Offene Posten für {firstName} {lastName}";
-        Width = 980;
-        Height = 550;
+        Title = "Rechnung und Bezahlung erfassen";
+        SizeToContent = SizeToContent.WidthAndHeight;
+        ResizeMode = ResizeMode.NoResize;
         WindowStartupLocation = WindowStartupLocation.CenterOwner;
-        var root = new DockPanel { Margin = new Thickness(10) };
-        var actions = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right };
-        var add = new Button { Content = "Zusätzlichen Artikel", Margin = new Thickness(4), Padding = new Thickness(10, 6, 10, 6) };
+        var root = new Grid { Width = 516, Height = 362, Background = SystemColors.ControlBrush };
+        var charges = new GroupBox { Header = $"Offene Posten für {firstName} {lastName}", Content = _grid, Margin = new Thickness(12, 12, 121, 67) };
+        root.Children.Add(charges);
+        var add = new Button { Content = new TextBlock { Text = "Zusätzlichen Artikel einfügen", TextWrapping = TextWrapping.Wrap, TextAlignment = TextAlignment.Center }, Width = 107, Height = 65, HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(401, 30, 0, 0) };
         add.Click += AddCost_Click;
-        var print = new Button { Content = "Quittung drucken", Margin = new Thickness(4), Padding = new Thickness(10, 6, 10, 6) };
+        root.Children.Add(add);
+        var print = new Button { Content = new TextBlock { Text = "Quittung drucken", TextWrapping = TextWrapping.Wrap, TextAlignment = TextAlignment.Center }, Width = 107, Height = 52, HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(401, 144, 0, 0) };
         print.Click += Print_Click;
-        actions.Children.Add(_total);
-        actions.Children.Add(add);
-        actions.Children.Add(print);
-        DockPanel.SetDock(actions, Dock.Bottom);
-        root.Children.Add(actions);
-        var payment = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(4), VerticalAlignment = VerticalAlignment.Center };
-        payment.Children.Add(new TextBlock { Text = "Zahlungsart", VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(4) });
-        payment.Children.Add(_method);
-        var paid = new Button { Content = "Als bezahlt markieren", Margin = new Thickness(4), Padding = new Thickness(10, 6, 10, 6) };
+        root.Children.Add(print);
+        root.Children.Add(new GroupBox { Header = "Gesamtsumme", Content = _total, Width = 106, Height = 49, HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(402, 246, 0, 0) });
+        root.Children.Add(new TextBlock { Text = "Zahlungsart", HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(15, 321, 0, 0) });
+        _method.Width = 302;
+        _method.Height = 49;
+        _method.HorizontalAlignment = HorizontalAlignment.Left;
+        _method.VerticalAlignment = VerticalAlignment.Top;
+        _method.Margin = new Thickness(90, 301, 0, 0);
+        root.Children.Add(_method);
+        var paid = new Button { Content = "Bezahlt", Width = 107, Height = 49, HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(401, 301, 0, 0) };
         paid.Click += Paid_Click;
-        payment.Children.Add(paid);
-        DockPanel.SetDock(payment, Dock.Bottom);
-        root.Children.Add(payment);
-        root.Children.Add(_grid);
+        root.Children.Add(paid);
         Content = root;
         LoadCosts();
     }
@@ -316,23 +325,34 @@ internal sealed class DirectDataWindow : Window
     public DirectDataWindow(string connectionString)
     {
         _connectionString = connectionString;
-        Title = "Datenbank direkt verwalten";
+        Title = "DataDirect";
         Width = 1100;
         Height = 700;
+        MinWidth = 700;
+        MinHeight = 400;
         WindowStartupLocation = WindowStartupLocation.CenterOwner;
-        var root = new DockPanel { Margin = new Thickness(8) };
-        var toolbar = new StackPanel { Orientation = Orientation.Horizontal };
-        toolbar.Children.Add(new TextBlock { Text = "Tabelle", VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(4) });
-        _tables.SelectionChanged += (_, _) => LoadTable();
-        toolbar.Children.Add(_tables);
-        var save = new Button { Content = "Änderungen speichern", Margin = new Thickness(4), Padding = new Thickness(10, 6, 10, 6) };
-        save.Click += Save_Click;
-        toolbar.Children.Add(save);
+        var root = new DockPanel();
+        var toolbar = new Grid { Margin = new Thickness(8) };
+        toolbar.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        toolbar.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        toolbar.ColumnDefinitions.Add(new ColumnDefinition());
+        toolbar.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         var export = new Button { Content = "CSV exportieren", Margin = new Thickness(4), Padding = new Thickness(10, 6, 10, 6) };
         export.Click += Export_Click;
         toolbar.Children.Add(export);
-        DockPanel.SetDock(toolbar, Dock.Top);
-        root.Children.Add(toolbar);
+        var label = new TextBlock { Text = "Tabelle", VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(8, 4, 4, 4) };
+        Grid.SetColumn(label, 1);
+        toolbar.Children.Add(label);
+        _tables.SelectionChanged += (_, _) => LoadTable();
+        Grid.SetColumn(_tables, 2);
+        toolbar.Children.Add(_tables);
+        var save = new Button { Content = "Änderungen speichern", Margin = new Thickness(4), Padding = new Thickness(10, 6, 10, 6) };
+        save.Click += Save_Click;
+        Grid.SetColumn(save, 3);
+        toolbar.Children.Add(save);
+        var controls = new GroupBox { Header = "Select a table to show the content", Content = toolbar };
+        DockPanel.SetDock(controls, Dock.Bottom);
+        root.Children.Add(controls);
         root.Children.Add(_grid);
         Content = root;
         LoadTables();
