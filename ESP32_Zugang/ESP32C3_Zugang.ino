@@ -46,6 +46,7 @@ const uint8_t OLED_HEIGHT = 64;
 const uint8_t OLED_CHARS_PER_LINE = 21;
 const uint8_t OLED_MAX_BODY_LINES = 6;
 const unsigned long CARD_REMOVED_TIMEOUT_MS = 1000;
+const unsigned long WIFI_SCAN_RESULT_MS = 3000;
 
 // Initalisation of the token reader, OLED display and the LED ring
 MFRC522 mfrc522(RC522_SS_PIN, RC522_RST_PIN);
@@ -71,14 +72,70 @@ std::vector<String> masterTokens;
 WebServer server(80);
 Preferences preferences;
 
+// Manage a WiFi signal strength indicator
+uint8_t wifiBars = 0;
+unsigned long lastWifiIndicatorUpdate = 0;
+
 // Establish a WiFi connection to the BuZ host
 bool connectWifi() {
-	showMessage("WLAN", String("Verbinde mit ") + WIFI_SSID);
 	WiFi.mode(WIFI_STA);
-	WiFi.begin(WIFI_SSID, WIFI_PASSWORD);
+	if (!WiFi.setAutoReconnect(false)) {
+		Serial.println("WLAN: Automatische Wiederverbindung konnte nicht deaktiviert werden");
+	}
+	WiFi.disconnect();
+	wifiBars = 0;
+	showMessage("WLAN", String("Suche nach:\n") + WIFI_SSID);
+
+	int16_t count = WiFi.scanNetworks(true);
+	while (count == WIFI_SCAN_RUNNING) {
+		if (digitalRead(OUT_OF_SERVICE_PIN) == HIGH) {
+			digitalWrite(SSR_PIN, LOW);
+			return false;
+		}
+		delay(50);
+		count = WiFi.scanComplete();
+	}
+
+	bool found = false;
+	int32_t bestRssi = 0;
+	for (int i = 0; i < count && i < 256; i++) {
+		if (WiFi.SSID(i) == WIFI_SSID) {
+			int32_t rssi = WiFi.RSSI(i);
+			if (!found || rssi > bestRssi) bestRssi = rssi;
+			found = true;
+		}
+	}
+	WiFi.scanDelete();
+	if (count < 0) {
+		Serial.printf("WLAN: Suche fehlgeschlagen (%d)\n", count);
+		showMessage("WLAN", "Suche fehlgeschlagen\nVerbinde trotzdem");
+	}
+	else if (found) {
+		Serial.printf("WLAN gefunden: %ld dBm\n", (long)bestRssi);
+		showMessage("WLAN", String("Gefunden:\n") + WIFI_SSID + "\nSignal: " + String(bestRssi) + " dBm");
+	}
+	else {
+		Serial.println("WLAN: Netzwerk bei Suche nicht gefunden");
+		showMessage("WLAN", String("Nicht gefunden:\n") + WIFI_SSID + "\nVerbinde trotzdem");
+	}
+
 	unsigned long start = millis();
+	while (millis() - start < WIFI_SCAN_RESULT_MS) {
+		if (digitalRead(OUT_OF_SERVICE_PIN) == HIGH) {
+			digitalWrite(SSR_PIN, LOW);
+			return false;
+		}
+		delay(50);
+	}
+	showMessage("WLAN", String("Verbinde mit ") + WIFI_SSID);
+	WiFi.begin(WIFI_SSID, WIFI_PASSWORD);
+	start = millis();
 	while (WiFi.status() != WL_CONNECTED && millis() - start < 15000) {
-		delay(250);
+		if (digitalRead(OUT_OF_SERVICE_PIN) == HIGH) {
+			digitalWrite(SSR_PIN, LOW);
+			return false;
+		}
+		delay(50);
 	}
 	if (WiFi.status() == WL_CONNECTED) {
 		showMessage("WLAN", "Verbunden: " + WiFi.localIP().toString());
@@ -87,10 +144,6 @@ bool connectWifi() {
 	showMessage("WLAN", "Verbindung fehlgeschlagen");
 	return false;
 }
-
-// Manage a WiFi signal strength indicator
-uint8_t wifiBars = 0;
-unsigned long lastWifiIndicatorUpdate = 0;
 
 void drawWifiIndicator() {
 	display.setDrawColor(0);
@@ -352,7 +405,7 @@ void updateTimer() {
 	display.clearBuffer();
 	display.setDrawColor(1);
 	display.setFont(u8g2_font_5x8_tf);
-	display.drawStr(0, 7, "Zeit auf's Geraet");
+	display.drawStr(0, 7, "Zeit auf dem Geraet");
 	display.setFont(u8g2_font_logisoso24_tn);
 	display.drawStr(0, 46, buf);
 	drawWifiIndicator();
