@@ -64,7 +64,6 @@ bool lastWasMaster = false;
 bool serverSessionOpen = false;
 bool serviceLockActive = false;
 bool waitForCardRemoval = false;
-bool terminationFailed = false;
 unsigned long noCardSince = 0;
 
 // Variables used to manage the master token UIDs
@@ -362,7 +361,6 @@ bool sendRequest(const String& aktion, const String& geraet, const String& token
 	String body = "{\"Aktion\":\"" + aktion + "\",\"Gerät\":\"" + geraet + "\",\"TokenId\":\"" + tokenId + "\"}";
 	Serial.println("HTTP POST");
 	Serial.println(body);
-	//showMessage("Zugang", "Anfrage wird gesendet...");
 	HTTPClient http;
 	http.begin(HOST_URL);
 	http.addHeader("Content-Type", "application/json; charset=utf-8");
@@ -417,8 +415,7 @@ void endCurrentSession() {
 	if (serverSessionOpen) {
 		serverSessionOpen = false;
 		if (!sendRequest("Zugangsbeendigung", BuZ_DEVICE, lastUid)) {
-			terminationFailed = true;
-			Serial.println("Sitzungsende fehlgeschlagen: manuelle Pruefung erforderlich");
+			Serial.println("Sitzungsende fehlgeschlagen; Server-Sitzung moeglicherweise noch offen");
 		}
 	}
 	accessDenied = false;
@@ -551,12 +548,6 @@ void loop() {
 		serviceLockActive = false;
 		startIdleStrip();
 	}
-	if (terminationFailed) {
-		digitalWrite(SSR_PIN, LOW);
-		showMessage("Sitzungsende Fehler", "Manuell pruefen, dann neu starten");
-		delay(500);
-		return;
-	}
 	if (waitForCardRemoval) {
 		static int lastReaderStatus = -1;
 		byte version = mfrc522.PCD_ReadRegister(MFRC522::VersionReg);
@@ -565,9 +556,10 @@ void loop() {
 			if (lastReaderStatus != 256 + version) {
 				Serial.print("RFID-Leser nicht erreichbar, VersionReg: 0x");
 				Serial.println(version, HEX);
+				Serial.println("RFID-Leser und SPI pruefen");
 				lastReaderStatus = 256 + version;
 			}
-			showMessage("RFID Fehler", "Leser und SPI pruefen");
+			showMessage("RFID Fehler", "Leser nicht erreichbar");
 		}
 		else {
 			byte atqa[2];
@@ -596,7 +588,7 @@ void loop() {
 					showMessage("Ausser Betrieb", "Karte entfernen");
 				}
 				else {
-					showMessage("RFID Fehler", "Leser und SPI pruefen");
+					showMessage("RFID Fehler", "Kartenpruefung fehlgeschlagen");
 				}
 			}
 		}
@@ -618,7 +610,7 @@ void loop() {
 		if (uid != lastUid) {
 			if (lastUid.length() > 0) {
 				endCurrentSession();
-				if (terminationFailed || digitalRead(OUT_OF_SERVICE_PIN) == HIGH) return;
+				if (digitalRead(OUT_OF_SERVICE_PIN) == HIGH) return;
 			}
 			lastUid = uid;
 			presentSince = millis();
