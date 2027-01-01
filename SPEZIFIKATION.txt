@@ -1,0 +1,415 @@
+NUF BENUTZERVERWALTUNG - SPEZIFIKATION DER IMPLEMENTIERUNG
+==========================================================
+
+Status: Aus dem Quellcode des aktuellen Arbeitsverzeichnisses abgeleitet;
+keine freigegebene Beschreibung der beabsichtigten Anforderungen. Die laufende
+Datenbank, die bereitgestellte Konfiguration, die Hardware, externe Bibliotheken
+und das tatsächliche Laufzeitverhalten wurden nicht unabhängig überprüft.
+Dieses Dokument beschreibt die beobachtete Implementierung einschließlich ihrer
+Einschränkungen. Es ist weder eine Sicherheitszertifizierung noch eine Garantie
+für eine korrekte Abrechnung.
+
+1. GELTUNGSBEREICH UND KONVENTIONEN
+-----------------------------------
+
+1.1 Geltungsbereich
+Die geöffnete Lösung NuF_BenutzerAdmin.slnx enthält zwei Windows-Forms-Anwendungen:
+NuF_BenutzerAdmin und NuF Job Erfassung. Diese Spezifikation umfasst außerdem
+das zugehörige SQL-Schema im Repository sowie die ESP32- und ESP32-C3-Sketches
+für Zugangspunkte, die keine Projekte dieser Lösung sind. Die separate
+WPF-Lösung liegt außerhalb des Geltungsbereichs dieses Dokuments; eine
+funktionale Gleichwertigkeit wird nicht vorausgesetzt.
+
+Die Spezifikation beschreibt das aus Anwendungscode, Formularverdrahtung,
+Konfigurationsschlüsseln, SQL-Skript und Firmware erkennbare Verhalten.
+Generierte Layoutdetails, Ressourcentexte, Interna von Drittbibliotheken,
+Änderungen an der installierten Datenbank und einzelne Konfigurationswerte
+werden nicht vollständig spezifiziert.
+
+1.2 Begriffe
+Benutzer: Person, die in Benutzer durch Vor- und Nachname repräsentiert wird.
+Token: RFID/NFC-Kennung; die mitgelieferten Lesegeräte stellen die UID als
+hexadezimale Zeichenfolge mit Großbuchstaben dar.
+Gerät: benannter Eintrag in Geräte, einschließlich Halle und Sonstiges.
+Halle: das in der Anwendung als Räumlichkeit bezeichnete Gerät.
+Einweisung: Geräteschulung-Datensatz, der Benutzer und Gerät verbindet.
+Nutzung: Gerätenutzung-Datensatz mit Beginn, Ende und Kosten einer Gerätenutzung.
+Master-Token: lokal gespeicherte UID, die Zugang ohne Freigabe durch den Host
+erlauben soll.
+Host: Windows-Verwaltungsanwendung und ihre SQL-Server-Datenbank.
+Zugangspunkt: ESP32-Firmware, die den Zugang zu einem Gerät steuert oder anzeigt.
+
+1.3 Auslegung
+Mit OBS gekennzeichnete Aussagen beschreiben den Code und sind keine normative
+Garantie. Als Vor- oder Nachbedingungen formulierte Regeln gelten nur, wenn der
+jeweilige Aufruf erfolgreich zurückkehrt und seine Abhängigkeiten wie erwartet
+funktionieren. Unsicheres, fehlendes oder widersprüchliches Verhalten wird
+benannt und nicht durch Vermutungen aufgelöst.
+
+2. SYSTEMKONTEXT
+----------------
+
+OBS-SYS-01. Die Verwaltungsanwendung läuft als Windows-Desktopprogramm,
+verwendet die deutsche Kultur und verbindet sich über die konfigurierte
+Verbindungszeichenfolge NuFDatabase mit Microsoft SQL Server. Sie versucht,
+den Ruhezustand von System und Bildschirm zu verhindern.
+[Program.cs; MainForm.cs; SleepPrevention.cs; App.config]
+
+OBS-SYS-02. Am Empfang dient ein Windows-PC/SC-RFID-Lesegerät zum Zuordnen und
+Freigeben von Tokens. Die Auftragserfassungsanwendung verwendet dieselbe
+Lesegerätimplementierung. Diese ermittelt verfügbare Lesegeräte, fragt die UID
+über einen PC/SC-Kartenbefehl ab und liefert bei Erfolg eine hexadezimale
+Kennung mit Großbuchstaben. [RfidPcscReader.cs]
+
+OBS-SYS-03. Der Host stellt einen konfigurierten HTTP-Listener bereit.
+Zugangspunkte und Auftragserfassung senden JSON-Anfragen an POST /api/parse.
+Der Host überträgt aktive Master-Token-Kennungen mit POST /api/MasterTokens an
+konfigurierte Zugangspunkte.
+[LanHttpListener.cs; OfflineTokenPusher.cs; NuF Job Erfassung\BuzClient.cs]
+
+OBS-SYS-04. Die Firmware verbindet sich mit einem konfigurierten WLAN und einer
+Host-URL, verwendet ein MFRC522-Lesegerät und ein OLED-Display und identifiziert
+sich durch einen konfigurierten Gerätenamen. Die C3- und die ursprüngliche
+ESP32-Firmware sind getrennte Varianten mit unterschiedlichen Pins sowie
+unterschiedlichem Steuerungs- und Sicherheitsverhalten. Die Konfiguration wird
+in die Sketches einkompiliert. Zugangsdaten und Standortadressen werden hier
+bewusst nicht wiedergegeben.
+[ESP32_Zugang\ESP32C3_Zugang.ino; ESP32_Zugang\ESP32_Zugang.ino]
+
+3. DATENMODELL UND IDENTITÄT
+----------------------------
+
+OBS-DATA-01. Im mitgelieferten Schema hat Benutzer den Schlüssel (Vorname,
+Nachname). Gespeichert werden ein optionaler Token, Kontaktdaten,
+Newsletterwunsch, Eintrittsdatum, Mitgliedschaftstyp, Notizen, letzter Besuch,
+Abo-Enddatum und ganzzahlige Kreditpunkte. Für TokenID-Werte ungleich null gilt
+ein gefilterter eindeutiger Index.
+
+OBS-DATA-02. Mitgliedschaftstypen haben den Namen als Schlüssel sowie eine
+Beschreibung und Reihenfolge. Benutzer verweisen auf einen vorhandenen
+Mitgliedschaftstyp. Geräte haben den Gerätenamen als Schlüssel; für eine
+angegebene ESP32-Adresse gilt ein gefilterter eindeutiger Index.
+
+OBS-DATA-03. Geräteschulung hat den Schlüssel (Vorname, Nachname, Gerät) und
+verweist auf einen Benutzer und ein Gerät. Gespeichert werden Datum und
+Ausbilder. Gebühren haben den Gebührnamen als Schlüssel, verweisen auf ein
+Gerät und enthalten Kostenwert und Intervall in Minuten.
+
+OBS-DATA-04. Gerätenutzung hat den Schlüssel (Vorname, Nachname, Gerät,
+Startzeit). Endzeit, Endkosten, Zahlungszeitpunkt, Zahlungsmethode und Notizen
+dürfen null sein. Ein Datensatz mit Endzeit null gilt in der Anwendung als
+offen. Das Schema erzwingt nicht von sich aus höchstens einen offenen
+Datensatz pro Benutzer und Gerät.
+
+OBS-DATA-05. MasterToken hat die Token-ID als Schlüssel sowie Beschreibung,
+Aktiv-Kennzeichen und Änderungszeitpunkt. TokenZuordnen aktualisiert den Token
+des Benutzers; TokenFreigeben entfernt ihn und setzt LetzterBesuch auf das
+aktuelle Datenbankdatum. [Creating the database for NuF_BenutzerAdmin.sql]
+
+4. EMPFANG UND BENUTZERVERWALTUNG
+---------------------------------
+
+OBS-RECEP-01. Beim Laden ermittelt das Verwaltungsformular Namensvorschläge,
+Mitgliedschaftstypen, Gerätebilder und eine Liste von Benutzern mit zugeordnetem
+Token. Drei Wartungsfunktionen werden angezeigt, wenn der Windows-Prozess mit
+Administratorrechten läuft: direkte Tabellenbearbeitung, Öffnen der Bezahlung
+und Übertragen der Master-Tokens. Dies ist eine Sichtbarkeitsregel der
+Oberfläche, kein vollständiges Berechtigungsmodell.
+
+OBS-RECEP-02. Die Bedienperson wählt Vor- und Nachname aus oder gibt sie ein.
+Bei einem Treffer werden Benutzerdaten und Einweisungsstatus je Gerät angezeigt.
+Das Absenden aktualisiert einen vorhandenen Benutzer oder legt nach Bestätigung
+einen neuen an. Beim Verlassen des E-Mail-Feldes wird die Adresse geprüft und
+bei ungültigem Format eine Warnung angezeigt.
+
+OBS-RECEP-03. Für einen ausgewählten vorhandenen Benutzer zeigt ein Gerätebild
+das Ergebnis der Berechtigungsprüfung. Ein Klick auf ein Gerät ohne Berechtigung
+kann einen Einweisungsdialog öffnen; das Absenden von Ausbilder und Datum fügt
+einen Einweisungsdatensatz ein. Die Berechtigungsprozedur zählt passende
+Einweisungsdatensätze. Das Feld Einweisungspflicht des Geräts wird bei dieser
+Zugangsentscheidung nicht berücksichtigt.
+
+OBS-RECEP-04. Beim Lesen eines noch keinem Benutzer zugeordneten Tokens verlangt
+die Anwendung einen ausgewählten Benutzer, eine bestandene Berechtigungsprüfung
+für die Halle und einen Benutzer ohne bereits zugeordneten Token. Danach führt
+sie TokenZuordnen aus und versucht, GeräteNutzungStarten für die Halle
+aufzurufen. Tokenzuordnung und Hallenbeginn erfolgen nicht in einer gemeinsamen
+Transaktion. Ist der Token bereits zugeordnet, leitet der Empfang stattdessen
+das Auschecken des zugehörigen Benutzers ein. Beim Entfernen entfällt die
+Unterdrückung doppelter UIDs; eine dauerhaft aufliegende UID wird nicht
+wiederholt verarbeitet.
+
+OBS-RECEP-05. Beim Auschecken sucht die Anwendung offene Gerätenutzungen des
+Benutzers außerhalb der Halle, informiert die Bedienperson und ruft für jede
+GeräteNutzungBeenden auf. Danach versucht sie, die Hallennutzung zu beenden,
+den Token freizugeben und den Zahlungsdialog zu öffnen. Die Aufrufe sind nicht
+in einer gemeinsamen Transaktion zusammengefasst. Beim Schließen des Hosts wird
+entsprechend versucht, alle offenen Nutzungsdatensätze zu schließen, die über
+den Join aktuell Benutzern und Tokens zugeordnet werden; für jeden erscheint
+eine Meldung. Ein fehlgeschlagener Schritt kann diese Abläufe unterbrechen.
+
+OBS-RECEP-06. Registrierungs- und Zahlungsdokumente werden aus Word-Vorlagen
+anhand einer temporären Ausgabekopie erzeugt und über die Windows-Shell geöffnet.
+Das Registrierungsdokument enthält Benutzerfelder und die von einer
+Datenbankfunktion gelieferte Einweisungsliste. Die Hilfefunktion öffnet das
+lokale Benutzerhandbuch. [MainForm.cs; EinweisungErfassen.cs; RfidPcscReader.cs]
+
+5. VERTRAG DER HOST-API
+-----------------------
+
+OBS-API-01. Der WinForms-Listener akzeptiert POST /api/parse mit einem
+Content-Type, der mit application/json beginnt, und einer bekannten
+Content-Length von einschließlich 0 bis 1.048.576 Byte. Der Nachrichtenkörper
+wird als UTF-8 mit einem Lese-Timeout von zehn Sekunden gelesen. Andere Methoden
+oder Pfade ergeben 404; ein nicht unterstützter Content-Type ergibt 415; eine
+fehlende, negative oder zu große deklarierte Länge oder eine zu große dekodierte
+UTF-8-Größe ergibt 413; fehlerhaftes JSON ergibt 400, ein Timeout 408 und
+unbehandelte Fehler 500.
+
+OBS-API-02. Die JSON-Eigenschaften lauten Aktion, Gerät, TokenId und optional
+Aktivität und Minuten. Der Host weist eine TokenId mit null oder ein Gerät mit
+null bzw. leerem Inhalt mit 400 zurück; eine unbekannte Aktion ergibt ebenfalls
+400. Eine leere TokenId wird durch diese gemeinsame Prüfung nicht zurückgewiesen.
+Anfragen werden auf dem UI-Thread der Verwaltungsanwendung verarbeitet.
+
+OBS-API-03. Zugangsanfrage: Benutzer anhand der TokenId suchen und anschließend
+passende Einweisungen für Gerät zählen. Ein unbekannter Token ergibt 400, eine
+fehlende Einweisung 403. Für einen berechtigten Benutzer wird
+GeräteNutzungStarten aufgerufen und HTTP 200 mit Aktion = "Zugang gestattet",
+Vorname und Nachname zurückgegeben. Eine Ausnahme in dieser Verarbeitung wird
+der Bedienperson gemeldet und als 403 mit Informationen zur Ablehnung
+zurückgegeben.
+
+OBS-API-04. Zugangsbeendigung: Benutzer suchen, GeräteNutzungBeenden für Token
+und Gerät ausführen, nach Möglichkeit die angezeigte Aktivität aktualisieren und
+200 mit Aktion = "Zugang beendet" und dem ermittelten Namen zurückgeben. Die
+Verarbeitung prüft nicht, wie viele Nutzungsdatensätze tatsächlich geschlossen
+wurden. Eine erfolgreiche HTTP-Antwort beweist daher keine Aktualisierung.
+
+OBS-API-05. Jobbuchung: Erforderlich sind eine nicht leere Aktivität,
+Minuten > 0, ein bekannter Benutzer, ein nach der getrimmten Aktivität benannter
+Gebührendatensatz und ein positives Gebührenintervall. Berechnung:
+Gesamtbetrag = auf zwei Dezimalstellen runden, bei halben Werten von null weg
+(Gebührenwert * Minuten / Intervall). Die Endzeit wird auf aktuelle Hostzeit plus
+die angegebenen Minuten gesetzt. Innerhalb einer Transaktion werden offene,
+unbezahlte Datensätze für Benutzer und Gerät mit Betrag und Notizen aktualisiert.
+Genau ein aktualisierter Datensatz führt zum Commit und zu 200; null Datensätze
+führen zum Rollback und zu 409, mehrere zum Rollback und zu 500. Fehlende
+Aktivität, Dauer, Benutzer oder Gebühr ergeben 400; Ausnahmen bei der Verarbeitung
+500. Die Suche erfolgt nach Gebührname; die Verarbeitung prüft nicht, ob die
+Gebühr zum angefragten Gerät gehört.
+
+OBS-API-06. Der Code definiert für diese HTTP-Anfragen keine Authentifizierung
+auf Anwendungsebene. Listener-Erreichbarkeit, URL-Reservierung des
+Betriebssystems, Netzwerkmaßnahmen und SQL-Server-Berechtigungen hängen von der
+Bereitstellung ab. Eine erfolgreiche Kompilierung bestätigt nicht den Schutz
+einer konkreten Installation. [LanHttpListener.cs; MainForm.cs]
+
+6. NUTZUNG, GEBÜHREN UND BEZAHLUNG
+-----------------------------------
+
+OBS-BILL-01. GeräteNutzungStarten fügt einen Datensatz für den aktuell dem Token
+zugeordneten Benutzer und das angegebene Gerät ein. Die mitgelieferte
+Speicherprozedur enthält keine ausdrückliche Prüfung auf eine bereits vorhandene
+offene Sitzung.
+
+OBS-BILL-02. GeräteNutzungBeenden aktualisiert passende offene Datensätze, die
+über einen Join mit einer Gebühr für das Gerät verbunden sind. Der Ausdruck
+lautet Kostenwert * (DATEDIFF(MINUTE, Startzeit, GETDATE()) / Kostenintervall).
+Bei ganzzahligen Operanden verwirft die ganzzahlige Division in SQL Server vor
+der Multiplikation den Anteil unvollständiger Intervalle. Das mitgelieferte SQL
+legt nicht fest, welche Gebühr gilt, wenn mehrere Gebühren zu einem Gerät passen;
+ohne passende Gebühr aktualisiert der Join keinen Datensatz. Dies unterscheidet
+sich von der anteiligen Berechnung bei Jobbuchung. Die tatsächlich installierten
+Prozeduren müssen gesondert geprüft werden.
+
+OBS-BILL-03. Das Zahlungsformular lädt Datensätze mit Endzeit und Endkosten
+ungleich null und Zahlungszeitpunkt null. Für einen Hallendatensatz prüft es
+zuerst, ob das Abo-Enddatum mindestens der aktuellen Uhrzeit entspricht.
+Andernfalls berechnet es floor(vergangene Minuten / 30) Kreditpunkte und
+verwendet diese nur, wenn das gespeicherte Guthaben ungleich null und ausreichend
+ist. Die Hallenbuchung aktualisiert alle passenden unbezahlten Hallendatensätze
+des Benutzers, nicht nur den angezeigten Datensatz. Das Öffnen oder erneute
+Laden des Formulars kann daher bereits vor Betätigung von Bezahlt den
+Zahlungsstatus und das Guthaben ändern.
+
+OBS-BILL-04. Bezahlt markiert alle passenden abgeschlossenen, bepreisten und
+unbezahlten Datensätze des Benutzers mit der gewählten Zahlungsmethode und der
+aktuellen Datenbankzeit. Die Anzeige kann mithilfe der Word-Zahlungsvorlage
+exportiert werden. Ein manueller Kostenposten erfordert eine nicht leere
+Beschreibung und einen positiven Geldbetrag und fügt einen abgeschlossenen
+Sonstiges-Datensatz ein.
+
+OBS-BILL-05. Die Oberfläche zum Kreditkauf beschreibt 20 Kreditpunkte zu je
+einer halben Stunde; die implementierte Datenbankaktualisierung setzt das
+Guthaben jedoch auf 10, statt Punkte hinzuzufügen. Der Kauf eines
+Sechsmonatsabos setzt dessen Enddatum auf die aktuelle Zeit plus sechs Monate.
+Jeder Kauf und sein Sonstiges-Kostenposten werden in einer Transaktion
+festgeschrieben; die Bezahlung des Postens ist ein getrennter Vorgang.
+[Creating the database for NuF_BenutzerAdmin.sql; Bezahlung.cs; AddCostItem.cs;
+MainForm.cs]
+
+7. AUFTRAGSERFASSUNG
+--------------------
+
+OBS-JOB-01. Das Auftragserfassungsprogramm liest HostUrl, DeviceName und eine
+durch Kommas getrennte Aktivitätenliste aus seinen Anwendungseinstellungen. Es
+fragt das PC/SC-Lesegerät alle 300 ms ab und unterdrückt eine erneute
+Verarbeitung, bis keine Karte mehr erkannt wird.
+
+OBS-JOB-02. Eine neu gelesene UID löst eine Zugangsanfrage aus. Bei HTTP 200
+öffnet das Programm ein modales Auftragsformular mit einer auswählbaren
+konfigurierten Aktivität und einer geschätzten ganzzahligen Dauer in Minuten.
+Das Zahlenfeld erlaubt 0 bis 10.000, der Host verlangt jedoch eine positive
+Dauer. Das Formular verhindert das gewöhnliche Schließen, solange kein
+Dialogergebnis vorliegt; eine fehlgeschlagene Buchung zeigt die Antwort an und
+erlaubt einen erneuten Versuch. Nach erfolgreicher Jobbuchung schließt das
+Formular und fordert zum Entfernen des Tokens auf.
+
+OBS-JOB-03. HTTP-Anfragen haben auf Clientseite einen Timeout von zehn Sekunden.
+Netzwerk- und Timeoutfehler werden als Ergebnisse vom Typ „Dienst nicht
+verfügbar“ angezeigt. Beim Schließen des Auftragsformulars sendet der Client
+keine separate Zugangsbeendigung; eine erfolgreiche Jobbuchung schließt selbst
+den passenden Nutzungsdatensatz.
+[NuF Job Erfassung\TokenForm.cs; JobForm.cs; JobForm.Designer.cs; BuzClient.cs]
+
+8. VERHALTEN DER ZUGANGSPUNKTE
+-------------------------------
+
+OBS-AP-01. Beide Varianten wandeln die RFID-UID-Bytes in hexadezimale
+Großbuchstaben um, verwenden eine Abwesenheitsschwelle von 1.000 ms und zeigen
+Freigabe oder Ablehnung visuell und akustisch an. Ein lokal gespeicherter
+Master-Token wird lokal freigegeben; für ihn wird weder ein Nutzungsbeginn noch
+eine Beendigung an den Host gemeldet. Andere Tokens verwenden die Host-Anfrage.
+Beide Varianten versuchen bei fehlender Verbindung regelmäßig, eine
+WLAN-Verbindung herzustellen; jeder Verbindungsversuch kann die normale
+Schleifenverarbeitung blockieren. Eine erfolgreiche Verbindung startet den
+lokalen Master-Token-Dienst und lädt dessen gespeicherte Tokenliste. Bei einem
+Kaltstart ohne jemals erfolgreiche Verbindung wird diese Liste beim Start nicht
+geladen.
+
+OBS-AP-02. Master-Token-Verteilung: Der Host wählt aktive Tokens aus, sendet die
+Liste an jedes Gerät mit nicht leerer Adresse und meldet den jeweiligen
+HTTP-Status oder die Ausnahme. Jede Firmware-Verarbeitung extrahiert
+Zeichenfolgen in Anführungszeichen aus dem ersten Array, wandelt sie in
+Großbuchstaben um, schreibt die Liste in Preferences und antwortet mit der
+Anzahl. Der Parser validiert JSON nicht vollständig; der Erfolg der Speicherung
+wird nicht geprüft. Der Code enthält keine Authentifizierung der
+Aktualisierungsanfrage auf Anwendungsebene.
+
+OBS-AP-03. C3-Zugang: Der Relaisausgang wird mit Low initialisiert. Ein
+gewöhnlicher Token wird nur freigegeben, wenn die HTTP-Antwort 2xx ist und
+"Zugang gestattet" enthält; das Relais wird nur dann auf High gesetzt, wenn der
+Außer-Betrieb-Eingang bei dieser Prüfung Low ist. Bei Ablehnung, Fehlerantwort
+oder fehlgeschlagener Anfrage erfolgt eine negative Rückmeldung. Wird ein
+akzeptierter Token entfernt, ersetzt oder die Betriebssperre aktiviert, setzt
+endCurrentSession das Relais auf Low, bevor es die Beendigung beim Host
+versucht. Eine fehlgeschlagene Beendigung wird über Serial protokolliert, der
+lokale Sitzungszustand gelöscht; der Zugangspunkt wiederholt die Anfrage nicht
+und wartet nicht auf einen Neustart. Die Behandlung eines möglicherweise noch
+offenen Host-Datensatzes liegt beim Host.
+
+OBS-AP-04. C3-Betriebssperre: Solange der Eingang High ist, hält die
+Hauptschleife das Relais auf Low, zeigt den Außer-Betrieb-Zustand und beendet
+beim Eintritt die aktuelle Sitzung. Nach dem Zurücksetzen des Eingangs wartet
+die Schleife auf eine bestätigte Zeitspanne ohne Karte, bevor sie eine weitere
+Karte akzeptiert; Lesegerätfehler halten diese Wartephase aufrecht. Blockierende
+Netzwerkoperationen und andere synchrone Arbeitsschritte bedeuten, dass diese
+Beschreibung keine unmittelbare oder zeitlich begrenzte Hardware-Reaktion auf
+den Eingang belegt.
+
+OBS-AP-05. C3-WLAN: Das automatische Wiederverbinden der Station soll deaktiviert
+werden; der Sketch sucht nach WLANs, zeigt den RSSI der stärksten passenden SSID
+oder eine Nicht-gefunden-/Fehlermeldung drei Sekunden lang an und versucht
+anschließend auch dann eine Verbindung, wenn die Suche das Netzwerk nicht
+gefunden hat. Der Verbindungsversuch ist auf 15 Sekunden begrenzt. Die
+Verbindungsanzeige verwendet vier, drei, zwei bzw. einen Balken bei RSSI >= -55,
+>= -65, >= -75 bzw. unter -75 dBm; ohne Verbindung wird ein Kreuz angezeigt.
+Die Diagnoseausgabe verwendet 115200 Baud.
+
+OBS-AP-06. Ursprüngliche ESP32-Variante: Der grüne Ausgang zeigt eine Freigabe,
+der rote Ausgang eine Ablehnung oder den Außer-Betrieb-Zustand an. Die Freigabe
+prüft den Antworttext, verlangt aber nicht zusätzlich einen HTTP-Status 2xx.
+Diese Variante besitzt weder die C3-Suchanzeige noch dessen Relais- und
+Sitzungszustand oder die Prüfung auf Kartenentfernung nach der Sperre. Ihre
+Betriebssperre löscht den lokalen Kartenzustand ohne Beendigungsanfrage; ersetzt
+eine neue UID eine alte, beendet der Code die alte Sitzung nicht zuerst. In
+der Hauptschleife erfolgt der Netzwerkverbindungsversuch vor der Prüfung der
+Betriebssperre. Die Varianten dürfen nicht als austauschbare
+Sicherheitsimplementierungen betrachtet werden.
+[ESP32_Zugang\ESP32C3_Zugang.ino; ESP32_Zugang\ESP32_Zugang.ino;
+OfflineTokenPusher.cs]
+
+9. ADMINISTRATION, FEHLER UND BEREITSTELLUNG
+---------------------------------------------
+
+OBS-OPS-01. Der direkte Datenbankzugriff listet Basistabellen auf, zeigt die
+gewählte Tabelle an, bietet eine adapterbasierte Commit-Funktion und schreibt
+einen CSV-Export unter C:\CsvExport. CSV-Felder werden ohne CSV-Escaping durch
+Kommas verbunden. Datenbankbedingungen und Laufzeitberechtigungen bestimmen,
+ob Änderungen erfolgreich sind.
+
+OBS-OPS-02. Viele Verwaltungsfehler erscheinen in Meldungsfenstern; der
+Auftragsclient zeigt Status- oder Buchungsfehler an; die Firmware gibt Anfrage-,
+Antwort- und Lesegerätdiagnosen über Serial aus. Die Firmware setzt eine
+erfolgreiche OLED-Initialisierung voraus; beim entsprechenden
+Initialisierungsfehler verbleibt sie in einer Schleife mit Verzögerung. Fehler
+des Host-Listeners, SQL-Fehler und Netzwerkausfälle können Vorgänge unvollständig
+lassen. Es gibt keine allgemeine komponentenübergreifende Transaktion.
+
+OBS-OPS-03. Das Repository enthält .NET-10-Windows-Forms-Projektdateien, ein
+SQL-Server-Datenbankerstellungsskript, Gerätebilder und Word-Vorlagen sowie
+Installationsskripte. Bereitgestelltes SQL-Schema, Einstellungen, USB-Hardware,
+Windows PC/SC, Netzwerkerreichbarkeit, WLAN-Konfiguration und korrekte
+boardspezifische Firmware sind externe Voraussetzungen.
+[DataDirect.cs; Projektdateien; Installer\README.md]
+
+10. OFFENE FRAGEN UND GRENZEN ZUR PRÜFUNG
+------------------------------------------
+
+Q-01. Bestätigen, ob das mitgelieferte SQL-Skript der laufenden Datenbank
+entspricht und ob die Hallenprozeduraufrufe in MainForm die beabsichtigte
+SQL-Parametersyntax verwenden. Ihre SQL-Zeichenfolgen hängen den Hallennamen
+ohne Anführungszeichen an; das beabsichtigte Ergebnis beim Ein- und Auschecken
+darf ohne Laufzeitnachweis nicht vorausgesetzt werden.
+
+Q-02. Maßgebliche Anzahl der Kreditpunkte bestätigen und klären, ob ein Kauf
+das Guthaben ersetzen oder erhöhen soll, welche Regel am Abo-Ablauftag gilt
+und wie mehrere unbezahlte Hallendatensätze behandelt werden sollen. Das
+aktuelle Verhalten ist in Abschnitt 6 festgehalten.
+
+Q-03. Bestätigen, welche Gebühr bei mehreren Gebührendatensätzen für ein Gerät
+gilt und ob das Abschneiden unvollständiger Intervalle beabsichtigt ist.
+Klären, ob Aktivitätsgebühren zum angefragten Gerät passen müssen und ob die
+Auftragsendzeit aktuelle Zeit plus geschätzte Dauer sein soll.
+
+Q-04. Erwartete Wiederherstellung bei unterbrochenem Einchecken, Auschecken,
+Host-Herunterfahren, fehlgeschlagener Beendigung am Zugangspunkt, doppelten
+Starts, Ausfällen und Prozessneustart festlegen. Eine erfolgreiche
+Beendigungsantwort bestätigt derzeit keinen geänderten Datensatz.
+
+Q-05. Beabsichtigtes Verhalten von Master-Tokens vor der ersten WLAN-Verbindung,
+Validierung von Aktualisierungen, Authentifizierung und die Frage bestätigen,
+ob Offline-Nutzung aufgezeichnet werden soll.
+
+Q-06. Anforderungen an elektrische Ausfallsicherheit, maximale
+Unterbrechungsverzögerung und Hardware-Verriegelungen festlegen und unabhängig
+überprüfen. Dieses Dokument beschreibt nur Softwareabläufe und weist keine
+Maschinensicherheit bei Hardware-, Strom-, Firmware-, Netzwerk- oder
+Komponentenausfällen nach.
+
+11. NACHVERFOLGBARKEITSINDEX
+-----------------------------
+
+System und Identität: NuF_BenutzerAdmin.slnx; NuF_BenutzerAdmin.csproj;
+NuF Job Erfassung\NuF Job Erfassung.csproj; Program.cs; RfidPcscReader.cs.
+Datenbank und Kosten: Creating the database for NuF_BenutzerAdmin.sql;
+Bezahlung.cs; AddCostItem.cs; DataDirect.cs; EinweisungErfassen.cs.
+Empfang und Host-API: MainForm.cs; MainForm.Designer.cs; LanHttpListener.cs;
+OfflineTokenPusher.cs; App.config.
+Auftragserfassung: NuF Job Erfassung\TokenForm.cs; TokenForm.Designer.cs;
+JobForm.cs; JobForm.Designer.cs; BuzClient.cs; App.config.
+Zugangspunkte: ESP32_Zugang\ESP32C3_Zugang.ino; ESP32_Zugang\ESP32_Zugang.ino.
+Paketierung: build-installer.ps1; Installer\README.md; Installationsskripte.
+
+ENDE DER SPEZIFIKATION
